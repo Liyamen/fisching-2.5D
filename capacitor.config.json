@@ -1,0 +1,14 @@
+{
+  "appId": "com.fisch25d.game",
+  "appName": "FISCH 2.5D",
+  "webDir": "dist",
+  "backgroundColor": "#0f172a",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false
+    }
+  }
+}

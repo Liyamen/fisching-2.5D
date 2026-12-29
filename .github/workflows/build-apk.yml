@@ -1,0 +1,76 @@
+name: Build Android APK & OTA Bundle
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17 (required for Capacitor 6 / Gradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install dependencies & build offline web bundle
+        run: |
+          npm install
+          npm run build
+
+      - name: Pack OTA bundle (dist.zip) and update.json
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          (cd dist && zip -r ../fisch-ota-bundle.zip .)
+          REPO="${GITHUB_REPOSITORY}"
+          cat << EOF > update.json
+          {
+            "version": "${VERSION}",
+            "url": "https://github.com/${REPO}/releases/latest/download/fisch-ota-bundle.zip"
+          }
+          EOF
+
+      - name: Add & sync Capacitor Android project
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Build Android APK (Debug)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK & OTA artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: fisch-25d-android-build
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            fisch-ota-bundle.zip
+            update.json
+
+      - name: Publish GitHub Release on tag (v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            fisch-ota-bundle.zip
+            update.json

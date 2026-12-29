@@ -1,0 +1,87 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      overscroll-behavior: none;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #0f172a; color: #f8fafc;
+      touch-action: manipulation;
+    }
+    #game-canvas-container {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0;
+      touch-action: none;
+    }
+    #game-canvas-container canvas {
+      display: block; width: 100%; height: 100%;
+      touch-action: none;
+    }
+    #showcase-3d-canvas {
+      touch-action: none;
+    }
+    .safe-top {
+      padding-top: max(0.5rem, env(safe-area-inset-top));
+    }
+    .safe-bottom {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+    /* Stylized 2D comic/ink UI panels */
+    .ink-panel {
+      background: rgba(15, 23, 42, 0.9);
+      border: 2.5px solid #090d16;
+      box-shadow: 0 4px 0 #090d16, inset 0 1px 0 rgba(255,255,255,0.12);
+    }
+    @media (min-width: 768px) {
+      .ink-panel { backdrop-filter: blur(8px); }
+    }
+    .ink-card {
+      background: rgba(30, 41, 59, 0.94);
+      border: 2px solid #090d16;
+      box-shadow: 0 3px 0 #090d16;
+    }
+    .ink-btn {
+      border: 2.5px solid #090d16;
+      box-shadow: 0 3px 0 #090d16;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+      touch-action: manipulation;
+    }
+    .ink-btn:hover:not(:disabled) { filter: brightness(1.08); }
+    .ink-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #090d16;
+    }
+    .ink-btn:disabled { opacity: 0.48; cursor: not-allowed; }
+
+    @keyframes popIn {
+      0% { transform: scale(0.82); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes floatUp {
+      0% { transform: translate(-50%, 0) scale(0.92); opacity: 1; }
+      100% { transform: translate(-50%, -46px) scale(1.04); opacity: 0; }
+    }
+    @keyframes pulseShakeBtn {
+      0%, 100% { transform: scale(1) rotate(-2deg); }
+      50% { transform: scale(1.08) rotate(2deg); }
+    }
+    .animate-pop { animation: popIn 0.2s cubic-bezier(.22,1,.36,1) forwards; }
+    .animate-float-up { animation: floatUp 1.3s ease-out forwards; }
+    .shake-btn-anim { animation: pulseShakeBtn 0.65s ease-in-out infinite; }
+
+    /* Horizontal scroll helper for narrow phones */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Custom scrollbar inside modals */
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(15,23,42,0.4); border-radius: 99px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.45); border-radius: 99px; }
