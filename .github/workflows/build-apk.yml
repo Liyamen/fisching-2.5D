@@ -21,8 +21,8 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Setup Java 17 (required for Capacitor 6 / Gradle)
-        uses: actions/setup-java@v4
+      - name: Setup Java 17
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -50,6 +50,11 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
+
+      - name: Patch Android compileSdk to 35
+        run: |
+          sed -i 's/compileSdkVersion = [0-9]*/compileSdkVersion = 35/g' android/variables.gradle
+          echo "android.suppressUnsupportedCompileSdk=35" >> android/gradle.properties
 
       - name: Build Android APK (Debug)
         working-directory: android
