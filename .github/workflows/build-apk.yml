@@ -51,10 +51,12 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Patch Android compileSdk to 35
+      - name: Patch Android SDK versions
         run: |
+          sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 23/g' android/variables.gradle
           sed -i 's/compileSdkVersion = [0-9]*/compileSdkVersion = 35/g' android/variables.gradle
           echo "android.suppressUnsupportedCompileSdk=35" >> android/gradle.properties
+
 
       - name: Build Android APK (Debug)
         working-directory: android
