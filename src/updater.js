@@ -4,7 +4,8 @@ import pkg from '../package.json';
 
 // Укажи свой GitHub-репозиторий, чтобы игра сама подтягивала обновления без переустановки APK:
 // Например: 'https://github.com/YOUR_USER/fisch-25d/releases/latest/download/update.json'
-const UPDATE_MANIFEST_URL = '';
+const UPDATE_MANIFEST_URL = 'const UPDATE_MANIFEST_URL = 'https://github.com/Liyamen/fisch-25d/releases/latest/download/update.json';
+';
 
 export async function initOtaUpdater() {
   if (!Capacitor.isNativePlatform()) return;
