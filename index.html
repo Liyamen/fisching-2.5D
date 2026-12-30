@@ -45,7 +45,7 @@
 
       <!-- Right: Settings Gear (always anchored cleanly at top-right) -->
       <div class="flex items-center gap-1 shrink-0">
-        <button id="btn-settings" class="ink-btn bg-slate-800 text-slate-100 rounded-lg w-8 h-8 flex items-center justify-center" title="Настройки">
+        <button id="btn-settings" class="icon-only-btn" title="Настройки" aria-label="Настройки">
           <span class="ico-slot" data-ico="gear"></span>
         </button>
       </div>
@@ -60,28 +60,28 @@
     </div>
   </header>
 
-  <!-- ADAPTIVE ACTION MENU DOCK (Portrait: bottom bar above cast | Landscape: right vertical column | Desktop: top-right bar) -->
+  <!-- ADAPTIVE ACTION MENU DOCK (Frameless large low-poly icons) -->
   <nav id="hud-menu-dock" aria-label="Меню игры">
-    <button id="btn-island" class="dock-btn ink-btn bg-teal-400 text-slate-950 rounded-xl text-[11px] sm:text-xs font-black flex items-center gap-1" title="Мой остров">
+    <button id="btn-island" class="dock-btn icon-only-btn" title="Мой остров" aria-label="Мой остров">
       <span class="ico-slot" data-ico="island"></span><span class="dock-label">Остров</span>
-      <span id="hud-island-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 border-2 border-slate-950 animate-pulse"></span>
+      <span id="hud-island-dot" class="hidden absolute top-0 right-0 w-3 h-3 rounded-full bg-rose-500 border-2 border-slate-950 animate-pulse"></span>
     </button>
-    <button id="btn-workshop" class="dock-btn ink-btn bg-orange-400 text-slate-950 rounded-xl text-[11px] sm:text-xs font-black flex items-center gap-1" title="Кухня и Мастерская">
-      <span class="ico-slot" data-ico="pot"></span><span class="dock-label">Мастерская</span>
+    <button id="btn-workshop" class="dock-btn icon-only-btn" title="Кухня и Мастерская" aria-label="Мастерская">
+      <span class="ico-slot" data-ico="workbench"></span><span class="dock-label">Мастерская</span>
     </button>
-    <button id="btn-inventory" class="dock-btn ink-btn bg-slate-800 text-slate-100 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1" title="Инвентарь">
+    <button id="btn-inventory" class="dock-btn icon-only-btn" title="Инвентарь" aria-label="Инвентарь">
       <span class="ico-slot" data-ico="bag"></span><span class="dock-label">Инвентарь</span>
-      <span id="hud-inv-count" class="dock-badge bg-sky-500 text-slate-950 font-black rounded-full">0</span>
+      <span id="hud-inv-count" class="dock-badge bg-sky-400 text-slate-950 font-black rounded-full">0</span>
     </button>
-    <button id="btn-shop" class="dock-btn ink-btn bg-amber-400 text-slate-950 rounded-xl text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Магазин удочек">
+    <button id="btn-shop" class="dock-btn icon-only-btn" title="Магазин удочек" aria-label="Удочки">
       <span class="ico-slot" data-ico="shop"></span><span class="dock-label">Удочки</span>
     </button>
-    <button id="btn-appraise" class="dock-btn ink-btn bg-violet-500 text-white rounded-xl text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Оценщик">
+    <button id="btn-appraise" class="dock-btn icon-only-btn" title="Оценщик" aria-label="Оценщик">
       <span class="ico-slot" data-ico="crystal"></span><span class="dock-label">Оценщик</span>
     </button>
-    <button id="btn-bestiary" class="dock-btn ink-btn bg-emerald-400 text-slate-950 rounded-xl text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Бестиарий">
+    <button id="btn-bestiary" class="dock-btn icon-only-btn" title="Бестиарий" aria-label="Бестиарий">
       <span class="ico-slot" data-ico="book"></span><span class="dock-label">Бестиарий</span>
-      <span id="hud-bestiary-pct" class="dock-badge bg-slate-950 text-emerald-300 font-black rounded-full">0%</span>
+      <span id="hud-bestiary-pct" class="dock-badge bg-emerald-400 text-slate-950 font-black rounded-full">0%</span>
     </button>
   </nav>
 
@@ -364,7 +364,7 @@
         <div class="ink-card rounded-2xl p-3">
           <div class="flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <div class="text-sm font-black text-white flex items-center gap-1.5">Обновления <span id="settings-app-version" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700">v1.4.1</span></div>
+              <div class="text-sm font-black text-white flex items-center gap-1.5">Обновления <span id="settings-app-version" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700">v1.4.2</span></div>
               <div id="settings-ota-status" class="text-[11px] text-slate-400 font-semibold leading-snug mt-0.5">Проверка обновлений через GitHub</div>
             </div>
             <button id="btn-check-ota" class="ink-btn bg-emerald-400 text-slate-950 font-black text-xs px-3 py-2 rounded-xl shrink-0">Проверить</button>
