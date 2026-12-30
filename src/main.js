@@ -4239,7 +4239,7 @@ initOtaUpdater();
     btnCheckOta.addEventListener('click', async () => {
       audio.uiClick();
       if (typeof window.__checkOtaUpdates !== 'function') {
-        if (otaStatusEl) otaStatusEl.textContent = 'Веб-превью v1.4.0 — OTA работает в Android APK';
+        if (otaStatusEl) otaStatusEl.textContent = 'Веб-превью v1.4.1 — OTA работает в Android APK';
         return;
       }
       btnCheckOta.disabled = true;

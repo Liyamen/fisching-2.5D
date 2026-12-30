@@ -35,12 +35,21 @@ jobs:
       - name: Pack OTA bundle (dist.zip) and update.json
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          (cd dist && zip -r ../fisch-ota-bundle.zip .)
+          python3 - << 'PY'
+          import os, zipfile
+          with zipfile.ZipFile('fisch-ota-bundle.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
+              for root, dirs, files in os.walk('dist'):
+                  for fn in sorted(files):
+                      if fn.startswith('.'):
+                          continue
+                      p = os.path.join(root, fn)
+                      zf.write(p, os.path.relpath(p, 'dist'))
+          PY
           REPO="${GITHUB_REPOSITORY}"
           cat << EOF > update.json
           {
             "version": "${VERSION}",
-            "url": "https://github.com/${REPO}/releases/latest/download/fisch-ota-bundle.zip"
+            "url": "https://github.com/${REPO}/releases/download/v${VERSION}/fisch-ota-bundle.zip"
           }
           EOF
 
@@ -53,6 +62,8 @@ jobs:
           sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 23/g' android/variables.gradle
           sed -i 's/compileSdkVersion = [0-9]*/compileSdkVersion = 35/g' android/variables.gradle
           echo "android.suppressUnsupportedCompileSdk=35" >> android/gradle.properties
+          VERSION=$(node -p "require('./package.json').version")
+          sed -i "s/versionName \"[^\"]*\"/versionName \"${VERSION}\"/g" android/app/build.gradle
 
       - name: Build Android APK (Debug)
         working-directory: android

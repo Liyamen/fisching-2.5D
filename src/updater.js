@@ -9,7 +9,14 @@ const GITHUB_API_LATEST = `https://api.github.com/repos/${GITHUB_REPO}/releases/
 async function getActiveVersion() {
   try {
     const current = await CapacitorUpdater.current();
-    if (current && current.bundle && current.bundle.version && current.bundle.version !== 'builtin') {
+    if (
+      current &&
+      current.bundle &&
+      current.bundle.id &&
+      current.bundle.id !== 'builtin' &&
+      current.bundle.version &&
+      current.bundle.version !== 'builtin'
+    ) {
       return current.bundle.version;
     }
   } catch (e) {}
@@ -146,8 +153,12 @@ async function runOtaCheck(onStatus = null, applyImmediately = false) {
 
   report(`Найдена v${manifest.version} — скачивание...`, false);
   try {
+    let dlUrl = manifest.url;
+    if (dlUrl.includes('/releases/latest/download/')) {
+      dlUrl = dlUrl.replace('/releases/latest/download/', `/releases/download/v${manifest.version}/`);
+    }
     const bundle = await CapacitorUpdater.download({
-      url: manifest.url,
+      url: dlUrl,
       version: manifest.version
     });
     try { await CapacitorUpdater.next({ id: bundle.id }); } catch (e) {}
