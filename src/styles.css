@@ -1,8 +1,8 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-* {
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap');
+    * {
       box-sizing: border-box;
       user-select: none;
       -webkit-user-select: none;
@@ -60,6 +60,11 @@
     }
     .ink-btn:disabled { opacity: 0.48; cursor: not-allowed; }
 
+    @keyframes bitePulse {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); }
+      50% { transform: translate(-50%, -50%) scale(1.065); }
+    }
+    .animate-bite-pulse { animation: bitePulse 1.15s ease-in-out infinite; }
     @keyframes popIn {
       0% { transform: scale(0.82); opacity: 0; }
       70% { transform: scale(1.04); opacity: 1; }

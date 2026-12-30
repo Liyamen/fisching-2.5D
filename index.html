@@ -17,58 +17,65 @@
   <!-- Shake Buttons Layer -->
   <div id="shake-layer" class="fixed inset-0 pointer-events-none z-20 overflow-hidden"></div>
 
-  <!-- TOP HUD -->
-  <header class="fixed top-0 left-0 right-0 z-20 px-2 sm:px-3 pb-2 safe-top pointer-events-none flex flex-col sm:flex-row sm:flex-wrap sm:items-start sm:justify-between gap-1.5 sm:gap-2">
-    <!-- Row 1 / Left: Coins + Rod + Weather + Locations -->
-    <div class="flex flex-col gap-1.5 pointer-events-auto max-w-full">
-      <div class="flex items-center justify-between sm:justify-start gap-1.5">
-        <div class="flex items-center gap-1.5 min-w-0">
-          <div class="ink-panel rounded-xl px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 shrink-0">
-            <span class="text-amber-400 text-sm sm:text-lg leading-none">🪙</span>
-            <span id="hud-coins" class="font-extrabold text-xs sm:text-base tracking-tight text-amber-300">0</span>
-          </div>
-          <div class="ink-panel rounded-xl px-2 sm:px-2.5 py-1.5 flex items-center gap-1 text-xs sm:text-sm min-w-0">
-            <span>🎣</span>
-            <span id="hud-rod" class="font-bold text-sky-200 truncate max-w-[92px] sm:max-w-[180px]">Бамбуковая удочка</span>
-          </div>
-          <div id="hud-weather-pill" class="ink-panel rounded-xl px-2 sm:px-2.5 py-1.5 flex items-center gap-1 text-xs sm:text-sm cursor-pointer shrink-0" title="Нажмите для деталей погоды и времени">
-            <span id="hud-time-icon">☀️</span>
-            <span id="hud-weather-text" class="font-bold text-slate-100 hidden xs:inline sm:inline">День • Ясно</span>
-            <span id="hud-weather-buff" class="hidden md:inline-block text-[11px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300"></span>
-          </div>
+  <!-- TOP HUD (Ultra-compact top bar, zero view obstruction, custom low-poly SVG icons) -->
+  <header class="fixed top-0 left-0 right-0 z-20 px-1.5 sm:px-2.5 pt-1 sm:pt-1.5 safe-top pointer-events-none flex flex-col gap-1">
+    <div class="flex items-center justify-between gap-1 pointer-events-auto w-full">
+      <!-- Left: Currencies + Rod + Weather -->
+      <div class="flex items-center gap-1 min-w-0">
+        <div class="ink-panel rounded-lg px-2 py-1 flex items-center gap-1 shrink-0">
+          <span class="ico-slot" data-ico="coin"></span>
+          <span id="hud-coins" class="font-extrabold text-[11px] sm:text-xs tracking-tight text-amber-300">0</span>
+          <span class="text-slate-600 text-[10px]">|</span>
+          <span class="ico-slot" data-ico="pearl"></span>
+          <span id="hud-pearls" class="font-extrabold text-[11px] sm:text-xs tracking-tight text-cyan-200">0</span>
+          <span class="text-slate-600 text-[10px]">|</span>
+          <span class="ico-slot" data-ico="relic"></span>
+          <span id="hud-relics" class="font-extrabold text-[11px] sm:text-xs tracking-tight text-sky-300">0</span>
         </div>
-        <!-- Mobile quick utility buttons (Sound & Reset) -->
-        <div class="flex sm:hidden items-center gap-1 shrink-0">
-          <button id="btn-perf-mobile" class="ink-btn bg-slate-800 text-emerald-300 rounded-xl px-2 py-1.5 text-[11px] font-black" title="Режим графики">HD</button>
-          <button id="btn-mute-mobile" class="ink-btn bg-slate-800 text-slate-100 rounded-xl px-2 py-1.5 text-xs font-bold" title="Звук">🔊</button>
+        <div class="hidden md:flex ink-panel rounded-lg px-2 py-1 items-center gap-1 text-xs min-w-0">
+          <span class="ico-slot" data-ico="rod"></span>
+          <span id="hud-rod" class="font-bold text-sky-200 truncate max-w-[130px]">Бамбуковая удочка</span>
+        </div>
+        <div id="hud-weather-pill" class="ink-panel rounded-lg px-1.5 sm:px-2 py-1 flex items-center gap-1 text-[11px] sm:text-xs cursor-pointer shrink-0" title="Погода и время суток">
+          <span id="hud-time-icon" class="inline-flex items-center gap-0.5"></span>
+          <span id="hud-weather-text" class="font-bold text-slate-100 hidden sm:inline">День • Ясно</span>
+          <span id="hud-weather-buff" class="hidden lg:inline-block text-[10px] font-bold px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300"></span>
         </div>
       </div>
 
-      <!-- Location Switcher (horizontal scroll on narrow phones) -->
-      <div id="location-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+      <!-- Right: Compact Action Buttons + Settings Gear -->
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btn-island" class="relative ink-btn bg-teal-400 text-slate-950 rounded-lg px-2 py-1 text-[11px] sm:text-xs font-black flex items-center gap-1" title="Мой остров">
+          <span class="ico-slot" data-ico="island"></span><span class="hidden sm:inline">Остров</span>
+          <span id="hud-island-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 border-2 border-slate-950 animate-pulse"></span>
+        </button>
+        <button id="btn-workshop" class="relative ink-btn bg-orange-400 text-slate-950 rounded-lg px-2 py-1 text-[11px] sm:text-xs font-black flex items-center gap-1" title="Кухня и Мастерская">
+          <span class="ico-slot" data-ico="pot"></span><span class="hidden sm:inline">Мастерская</span>
+        </button>
+        <button id="btn-inventory" class="ink-btn bg-slate-800 text-slate-100 rounded-lg px-2 py-1 text-[11px] sm:text-xs font-bold flex items-center gap-1" title="Инвентарь">
+          <span class="ico-slot" data-ico="bag"></span><span class="hidden sm:inline">Инвентарь</span>
+          <span id="hud-inv-count" class="bg-sky-500 text-slate-950 text-[10px] font-black px-1 rounded-full leading-tight">0</span>
+        </button>
+        <button id="btn-shop" class="ink-btn bg-amber-400 text-slate-950 rounded-lg px-2 py-1 text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Магазин удочек">
+          <span class="ico-slot" data-ico="shop"></span><span class="hidden sm:inline">Удочки</span>
+        </button>
+        <button id="btn-appraise" class="ink-btn bg-violet-500 text-white rounded-lg px-2 py-1 text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Оценщик">
+          <span class="ico-slot" data-ico="crystal"></span><span class="hidden md:inline">Оценщик</span>
+        </button>
+        <button id="btn-bestiary" class="ink-btn bg-emerald-400 text-slate-950 rounded-lg px-2 py-1 text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Бестиарий">
+          <span class="ico-slot" data-ico="book"></span><span class="hidden md:inline">Бестиарий</span>
+          <span id="hud-bestiary-pct" class="bg-slate-950/25 px-1 rounded-full text-[10px] leading-tight">0%</span>
+        </button>
+        <button id="btn-settings" class="ink-btn bg-slate-800 text-slate-100 rounded-lg p-1.5 flex items-center justify-center" title="Настройки">
+          <span class="ico-slot" data-ico="gear"></span>
+        </button>
+      </div>
     </div>
 
-    <!-- Row 2 / Right: Action Buttons (thumb-sized on mobile) -->
-    <div class="flex items-center justify-between sm:justify-end gap-1.5 pointer-events-auto">
-      <div class="flex items-center gap-1.5 flex-1 sm:flex-initial">
-        <button id="btn-inventory" class="flex-1 sm:flex-initial ink-btn bg-slate-800 text-slate-100 rounded-xl px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-1">
-          <span>🎒</span><span class="hidden sm:inline">Инвентарь</span>
-          <span id="hud-inv-count" class="bg-sky-500 text-slate-950 text-[10px] sm:text-[11px] font-black px-1.5 rounded-full">0</span>
-        </button>
-        <button id="btn-shop" class="flex-1 sm:flex-initial ink-btn bg-amber-500 text-slate-950 rounded-xl px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1">
-          <span>🏪</span><span class="hidden sm:inline">Удочки</span>
-        </button>
-        <button id="btn-appraise" class="flex-1 sm:flex-initial ink-btn bg-violet-500 text-white rounded-xl px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1">
-          <span>🔮</span><span class="hidden sm:inline">Оценщик</span>
-        </button>
-        <button id="btn-bestiary" class="flex-1 sm:flex-initial ink-btn bg-emerald-500 text-slate-950 rounded-xl px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1">
-          <span>📖</span><span class="hidden sm:inline">Бестиарий</span>
-          <span id="hud-bestiary-pct" class="bg-slate-950/25 px-1.5 rounded-full text-[10px] sm:text-[11px]">0%</span>
-        </button>
-      </div>
-      <button id="btn-perf" class="hidden sm:inline-flex ink-btn bg-slate-800 text-emerald-300 rounded-xl px-2.5 py-1.5 text-xs font-black" title="Переключить HD / Эконом (60 FPS)">⚡ HD</button>
-      <button id="btn-mute" class="hidden sm:inline-flex ink-btn bg-slate-800 text-slate-100 rounded-xl px-2.5 py-1.5 text-sm font-bold" title="Звук">🔊</button>
-      <button id="btn-reset" class="ink-btn bg-slate-800 text-rose-300 rounded-xl px-2.5 py-2 sm:py-1.5 text-xs sm:text-sm font-bold shrink-0" title="Сбросить прогресс">↺</button>
+    <!-- Compact Location Switcher Strip directly under top row -->
+    <div class="flex items-center gap-1.5 flex-wrap pointer-events-auto">
+      <div id="location-bar" class="flex items-center gap-1 overflow-x-auto no-scrollbar"></div>
+      <div id="active-buffs-bar" class="hidden items-center gap-1 flex-wrap"></div>
     </div>
   </header>
 
@@ -94,7 +101,7 @@
     <div id="reel-ui" class="hidden w-full max-w-xl ink-panel rounded-2xl p-3 sm:p-4 pointer-events-auto">
       <div class="flex items-center justify-between text-xs font-extrabold mb-2 gap-2">
         <div class="flex items-center gap-1.5 flex-wrap">
-          <span class="text-amber-300">🐟 ВЫВАЖИВАНИЕ</span>
+          <span class="text-amber-300 inline-flex items-center gap-1"><span class="ico-slot" data-ico="fish"></span>ВЫВАЖИВАНИЕ</span>
           <span id="reel-penalty-badge" class="hidden px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-300 border border-rose-500/50 text-[11px]"></span>
           <span id="reel-passive-badge" class="hidden px-2 py-0.5 rounded-full bg-amber-400/25 text-amber-200 border border-amber-400/60 text-[11px]"></span>
         </div>
@@ -105,7 +112,7 @@
       <div id="reel-track" class="relative h-11 bg-slate-950 rounded-xl border-2 border-slate-800 overflow-hidden mb-2">
         <div class="absolute inset-0 opacity-15" style="background-image: repeating-linear-gradient(90deg, #94a3b8 0, #94a3b8 1px, transparent 1px, transparent 10%);"></div>
         <div id="reel-bar" class="absolute top-1 bottom-1 rounded-lg bg-emerald-400/40 border-2 border-emerald-300" style="left: 35%; width: 22%;"></div>
-        <div id="reel-fish" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-amber-400 border-2 border-slate-950 shadow-md flex items-center justify-center text-base leading-none" style="left: 50%;">🐟</div>
+        <div id="reel-fish" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-amber-400 border-2 border-slate-950 shadow-md flex items-center justify-center text-base leading-none" style="left: 50%;"><span class="ico-slot" data-ico="fish"></span></div>
       </div>
 
       <!-- Progress Bar -->
@@ -118,14 +125,14 @@
 
       <!-- Dedicated Mobile Touch Hold Pad (so thumb never blocks the bar!) -->
       <button id="btn-reel-hold" class="sm:hidden w-full ink-btn bg-gradient-to-b from-emerald-400 to-teal-500 text-slate-950 font-black text-sm py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98]">
-        <span>👆</span><span>УДЕРЖИВАЙ — ТЯНУТЬ ВПРАВО</span>
+        <span class="ico-slot" data-ico="bolt"></span><span>УДЕРЖИВАЙ — ТЯНУТЬ ВПРАВО</span>
       </button>
     </div>
 
     <!-- PRIMARY ACTION BUTTON (Idle / Wait) -->
     <div id="idle-controls" class="pointer-events-auto flex items-center gap-2 w-full sm:w-auto justify-center">
       <button id="btn-cast" class="w-full max-w-xs sm:w-auto ink-btn bg-gradient-to-b from-sky-400 to-blue-500 text-slate-950 font-black text-sm sm:text-base px-6 sm:px-8 py-3.5 sm:py-3 rounded-2xl flex items-center justify-center gap-2 tracking-wide">
-        <span>🎣</span>
+        <span class="ico-slot" data-ico="rod"></span>
         <span id="btn-cast-label">Зажать для заброса (Пробел / ЛКМ)</span>
       </button>
       <button id="btn-cancel-wait" class="hidden ink-btn bg-slate-700 text-slate-100 font-bold text-xs sm:text-sm px-5 py-3 rounded-2xl">
@@ -154,7 +161,7 @@
         <!-- Interactive 3D Fish Viewer -->
         <div class="relative w-full h-52 sm:h-64 rounded-2xl border-2 border-slate-900 bg-gradient-to-b from-slate-800/90 to-slate-950 overflow-hidden mb-3 cursor-grab active:cursor-grabbing">
           <div id="showcase-3d-canvas" class="w-full h-full"></div>
-          <div class="absolute bottom-2 left-3 text-[11px] font-semibold text-slate-300/80 pointer-events-none">👆 Потяни, чтобы покрутить 3D-модель</div>
+          <div class="absolute bottom-2 left-3 text-[11px] font-semibold text-slate-300/80 pointer-events-none">Потяни, чтобы покрутить 3D-модель</div>
         </div>
 
         <p id="sc-desc" class="text-xs sm:text-sm text-slate-300 mb-3"></p>
@@ -166,7 +173,7 @@
           </div>
           <div class="ink-card rounded-xl p-2 text-center">
             <div class="text-[10px] sm:text-[11px] text-slate-400 font-bold">ЦЕНА</div>
-            <div id="sc-price" class="text-sm sm:text-base font-black text-amber-300">0 🪙</div>
+            <div id="sc-price" class="text-sm sm:text-base font-black text-amber-300">0</div>
           </div>
           <div class="ink-card rounded-xl p-2 text-center">
             <div class="text-[10px] sm:text-[11px] text-slate-400 font-bold">ЛОКАЦИЯ</div>
@@ -176,17 +183,39 @@
 
         <div id="sc-actions" class="flex flex-wrap gap-2">
           <button id="sc-keep" class="flex-1 ink-btn bg-sky-500 text-slate-950 font-black py-3 px-4 rounded-xl text-sm">В инвентарь</button>
-          <button id="sc-lock" class="ink-btn bg-slate-700 text-amber-300 font-extrabold py-3 px-3.5 rounded-xl text-sm">★ Закрепить</button>
+          <button id="sc-lock" class="ink-btn bg-slate-700 text-amber-300 font-extrabold py-3 px-3.5 rounded-xl text-sm inline-flex items-center gap-1">Закрепить</button>
           <button id="sc-sell" class="ink-btn bg-amber-400 text-slate-950 font-black py-3 px-4 rounded-xl text-sm">Продать</button>
         </div>
       </div>
+    </div>
+
+    <!-- ISLAND HUB MODAL (v1.2: NPC Orders, Live Aquarium, Crab Traps) -->
+    <div id="modal-island" class="hidden ink-panel rounded-3xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden animate-pop">
+      <div class="p-3.5 sm:p-4 border-b-2 border-slate-900 flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base sm:text-xl font-black text-white flex items-center gap-1.5"><span class="ico-slot" data-ico="island"></span>Мой остров</h2>
+          <p class="text-[11px] sm:text-xs text-slate-400 font-semibold">Заказы NPC, Аквариум с доходом и Краболовки</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <div class="ink-card rounded-xl px-2 py-1 text-xs font-black text-amber-300 flex items-center gap-1"><span class="ico-slot" data-ico="coin"></span><span id="island-coins">0</span></div>
+          <div class="ink-card rounded-xl px-2 py-1 text-xs font-black text-cyan-200 flex items-center gap-1"><span class="ico-slot" data-ico="pearl"></span><span id="island-pearls">0</span></div>
+          <button data-close-modal class="ink-btn bg-slate-800 text-slate-200 w-9 h-9 rounded-xl font-black">✕</button>
+        </div>
+      </div>
+      <!-- Tabs -->
+      <div class="px-3.5 pt-3 flex gap-1.5">
+        <button data-island-tab="orders" class="island-tab-btn flex-1 ink-btn bg-sky-400 text-slate-950 font-black text-xs sm:text-sm py-2 rounded-xl"><span class="ico-slot" data-ico="scroll"></span> Заказы</button>
+        <button data-island-tab="aquarium" class="island-tab-btn flex-1 ink-btn bg-slate-800 text-slate-200 font-extrabold text-xs sm:text-sm py-2 rounded-xl"><span class="ico-slot" data-ico="fish"></span> Аквариум</button>
+        <button data-island-tab="traps" class="island-tab-btn flex-1 ink-btn bg-slate-800 text-slate-200 font-extrabold text-xs sm:text-sm py-2 rounded-xl"><span class="ico-slot" data-ico="crab"></span> Краболовки</button>
+      </div>
+      <div id="island-tab-content" class="p-3.5 sm:p-4 overflow-y-auto custom-scroll space-y-3 flex-1"></div>
     </div>
 
     <!-- INVENTORY MODAL -->
     <div id="modal-inventory" class="hidden ink-panel rounded-3xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden animate-pop">
       <div class="p-3.5 sm:p-4 border-b-2 border-slate-900 flex items-center justify-between gap-2">
         <div class="min-w-0">
-          <h2 class="text-base sm:text-xl font-black text-white">🎒 Инвентарь</h2>
+          <h2 class="text-base sm:text-xl font-black text-white flex items-center gap-1.5"><span class="ico-slot" data-ico="bag"></span>Инвентарь</h2>
           <p id="inv-subtitle" class="text-[11px] sm:text-xs text-slate-400 font-semibold truncate">Закреплённые рыбы защищены от продажи</p>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
@@ -201,11 +230,11 @@
     <div id="modal-shop" class="hidden ink-panel rounded-3xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden animate-pop">
       <div class="p-3.5 sm:p-4 border-b-2 border-slate-900 flex items-center justify-between gap-2">
         <div>
-          <h2 class="text-base sm:text-xl font-black text-white">🏪 Магазин удочек</h2>
+          <h2 class="text-base sm:text-xl font-black text-white flex items-center gap-1.5"><span class="ico-slot" data-ico="shop"></span>Магазин удочек</h2>
           <p class="text-[11px] sm:text-xs text-slate-400 font-semibold">Улучшай снасти для редких рыб</p>
         </div>
         <div class="flex items-center gap-2">
-          <div class="ink-card rounded-xl px-2.5 py-1 text-xs sm:text-sm font-black text-amber-300">🪙 <span id="shop-coins">0</span></div>
+          <div class="ink-card rounded-xl px-2.5 py-1 text-xs sm:text-sm font-black text-amber-300 flex items-center gap-1"><span class="ico-slot" data-ico="coin"></span><span id="shop-coins">0</span></div>
           <button data-close-modal class="ink-btn bg-slate-800 text-slate-200 w-9 h-9 rounded-xl font-black">✕</button>
         </div>
       </div>
@@ -216,11 +245,11 @@
     <div id="modal-appraise" class="hidden ink-panel rounded-3xl w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden animate-pop">
       <div class="p-3.5 sm:p-4 border-b-2 border-slate-900 flex items-center justify-between gap-2">
         <div>
-          <h2 class="text-base sm:text-xl font-black text-white">🔮 Оценщик</h2>
+          <h2 class="text-base sm:text-xl font-black text-white flex items-center gap-1.5"><span class="ico-slot" data-ico="crystal"></span>Оценщик</h2>
           <p class="text-[11px] sm:text-xs text-slate-400 font-semibold">Переролль вес и мутацию выбранной рыбы</p>
         </div>
         <div class="flex items-center gap-2">
-          <div class="ink-card rounded-xl px-2.5 py-1 text-xs sm:text-sm font-black text-amber-300">🪙 <span id="appraise-coins">0</span></div>
+          <div class="ink-card rounded-xl px-2.5 py-1 text-xs sm:text-sm font-black text-amber-300 flex items-center gap-1"><span class="ico-slot" data-ico="coin"></span><span id="appraise-coins">0</span></div>
           <button data-close-modal class="ink-btn bg-slate-800 text-slate-200 w-9 h-9 rounded-xl font-black">✕</button>
         </div>
       </div>
@@ -239,7 +268,7 @@
       <div class="p-3.5 sm:p-4 border-b-2 border-slate-900 flex items-center justify-between gap-2">
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2">
-            <h2 class="text-base sm:text-xl font-black text-white">📖 Бестиарий</h2>
+            <h2 class="text-base sm:text-xl font-black text-white flex items-center gap-1.5"><span class="ico-slot" data-ico="book"></span>Бестиарий</h2>
             <span id="bestiary-progress-badge" class="text-[11px] sm:text-xs font-black bg-emerald-500 text-slate-950 px-2 py-0.5 rounded-full">0 / 20 (0%)</span>
           </div>
           <div class="w-full max-w-xs h-2 bg-slate-900 rounded-full overflow-hidden mt-1.5">
@@ -254,28 +283,57 @@
     <!-- WEATHER & CYCLE INFO MODAL -->
     <div id="modal-weather" class="hidden ink-panel rounded-3xl w-full max-w-md overflow-hidden animate-pop p-4 sm:p-5">
       <div class="flex items-center justify-between mb-3">
-        <h2 class="text-lg font-black text-white">🌤️ Погода и время суток</h2>
+        <h2 class="text-lg font-black text-white flex items-center gap-1.5"><span class="ico-slot" data-ico="sun"></span>Погода и время суток</h2>
         <button data-close-modal class="ink-btn bg-slate-800 text-slate-200 w-9 h-9 rounded-xl font-black text-sm">✕</button>
       </div>
       <div id="weather-modal-body" class="space-y-3 text-sm text-slate-200"></div>
     </div>
 
-    <!-- RESET CONFIRM MODAL -->
-    <div id="modal-reset" class="hidden ink-panel rounded-3xl w-full max-w-sm overflow-hidden animate-pop p-5 text-center">
-      <div class="text-3xl mb-2">⚠️</div>
-      <h2 class="text-lg font-black text-white mb-1">Сбросить весь прогресс?</h2>
-      <p class="text-xs sm:text-sm text-slate-300 mb-4">Монеты, инвентарь, удочки и бестиарий будут очищены.</p>
-      <div class="flex gap-2">
-        <button data-close-modal class="flex-1 ink-btn bg-slate-700 text-white font-bold py-2.5 rounded-xl text-sm">Отмена</button>
-        <button id="btn-confirm-reset" class="flex-1 ink-btn bg-rose-500 text-white font-black py-2.5 rounded-xl text-sm">Сбросить</button>
+    <!-- WORKSHOP & KITCHEN MODAL (v1.3: Kitchen Buffs, Bait Crafting, Rod Enchanting) -->
+    <div id="modal-workshop" class="hidden ink-panel rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-pop">
+      <div class="p-3.5 sm:p-4 border-b-2 border-slate-800 flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2"><span class="ico-slot" data-ico="pot"></span>Кухня и Мастерская</h2>
+          <div class="flex items-center gap-2.5 text-xs font-extrabold mt-0.5 flex-wrap">
+            <span class="text-amber-300 inline-flex items-center gap-1"><span class="ico-slot" data-ico="coin" data-size="w-3.5 h-3.5"></span><span id="ws-coins">0</span></span>
+            <span class="text-cyan-300 inline-flex items-center gap-1"><span class="ico-slot" data-ico="pearl" data-size="w-3.5 h-3.5"></span><span id="ws-pearls">0</span></span>
+            <span class="text-sky-300 inline-flex items-center gap-1"><span class="ico-slot" data-ico="relic" data-size="w-3.5 h-3.5"></span><span id="ws-relics">0</span></span>
+          </div>
+        </div>
+        <button data-close-modal class="ink-btn bg-slate-800 text-slate-200 w-9 h-9 rounded-xl font-black shrink-0">✕</button>
+      </div>
+      <div class="px-3.5 pt-2.5 pb-1.5 flex gap-1.5 border-b border-slate-800/80">
+        <button data-ws-tab="kitchen" class="ws-tab-btn flex-1 ink-btn bg-orange-400 text-slate-950 font-black text-xs sm:text-sm py-2 rounded-xl inline-flex items-center justify-center gap-1"><span class="ico-slot" data-ico="pot" data-size="w-3.5 h-3.5"></span>Кухня Боба</button>
+        <button data-ws-tab="baits" class="ws-tab-btn flex-1 ink-btn bg-slate-800 text-slate-200 font-black text-xs sm:text-sm py-2 rounded-xl inline-flex items-center justify-center gap-1"><span class="ico-slot" data-ico="bait" data-size="w-3.5 h-3.5"></span>Наживки</button>
+        <button data-ws-tab="enchant" class="ws-tab-btn flex-1 ink-btn bg-slate-800 text-slate-200 font-black text-xs sm:text-sm py-2 rounded-xl inline-flex items-center justify-center gap-1"><span class="ico-slot" data-ico="enchant" data-size="w-3.5 h-3.5"></span>Зачарования</button>
+      </div>
+      <div id="ws-tab-content" class="p-3.5 sm:p-4 overflow-y-auto custom-scroll space-y-2.5 flex-1"></div>
+    </div>
+
+    <!-- SETTINGS MODAL (Graphics + Sound) -->
+    <div id="modal-settings" class="hidden ink-panel rounded-3xl w-full max-w-sm overflow-hidden animate-pop p-4 sm:p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-black text-white flex items-center gap-2"><span class="ico-slot" data-ico="gear"></span>Настройки</h2>
+        <button data-close-modal class="ink-btn bg-slate-800 text-slate-200 w-9 h-9 rounded-xl font-black text-sm">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div class="ink-card rounded-2xl p-3 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-sm font-black text-white">Графика</div>
+            <div id="settings-perf-desc" class="text-[11px] text-slate-400 font-semibold">HD (макс. чёткость)</div>
+          </div>
+          <button id="btn-perf" class="ink-btn bg-emerald-400 text-slate-950 font-black text-xs px-3.5 py-2 rounded-xl min-w-[82px]">HD</button>
+        </div>
+        <div class="ink-card rounded-2xl p-3 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-sm font-black text-white">Звук и эффекты</div>
+            <div id="settings-mute-desc" class="text-[11px] text-slate-400 font-semibold">Включён</div>
+          </div>
+          <button id="btn-mute" class="ink-btn bg-sky-400 text-slate-950 font-black text-xs px-3.5 py-2 rounded-xl min-w-[82px] inline-flex items-center justify-center gap-1">Вкл</button>
+        </div>
       </div>
     </div>
   </div>
-  <!-- OTA Update Banner (hidden when offline or up-to-date) -->
-  <div id="ota-banner" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 ink-panel rounded-2xl px-4 py-2.5 flex items-center gap-3 max-w-[92vw]">
-    <span id="ota-text" class="text-xs sm:text-sm font-bold text-emerald-300">Доступно обновление!</span>
-    <button id="ota-apply-btn" class="ink-btn bg-emerald-400 text-slate-950 text-xs font-black px-3 py-1.5 rounded-xl shrink-0">Обновить</button>
-    <button id="ota-dismiss-btn" class="text-slate-400 text-sm font-black px-1">✕</button>
   </div>
   <script type="module" src="/src/main.js"></script>
 </body>
