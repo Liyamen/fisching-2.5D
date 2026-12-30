@@ -6,32 +6,84 @@ const GITHUB_REPO = 'Liyamen/fisching-2.5D';
 const UPDATE_MANIFEST_URL = `https://github.com/${GITHUB_REPO}/releases/latest/download/update.json`;
 const GITHUB_API_LATEST = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 
+async function getActiveVersion() {
+  try {
+    const current = await CapacitorUpdater.current();
+    if (current && current.bundle && current.bundle.version && current.bundle.version !== 'builtin') {
+      return current.bundle.version;
+    }
+  } catch (e) {}
+  return pkg.version;
+}
+
 async function fetchLatestManifest() {
-  // 1. Try native CapacitorHttp (bypasses WebView CORS on GitHub Releases redirects!)
+  const errors = [];
+
+  // 1. Native CapacitorHttp -> GitHub Releases latest update.json
   try {
     const resp = await CapacitorHttp.get({
       url: UPDATE_MANIFEST_URL,
-      headers: { 'Cache-Control': 'no-cache' }
+      headers: {
+        'Cache-Control': 'no-cache',
+        'User-Agent': 'Fisch25D-App'
+      }
     });
     if (resp && resp.status >= 200 && resp.status < 300 && resp.data) {
       const data = typeof resp.data === 'string' ? JSON.parse(resp.data) : resp.data;
-      if (data && data.version && data.url) return data;
+      if (data && data.version && data.url) {
+        return { manifest: data, error: null };
+      }
+      errors.push('update.json неполный');
+    } else {
+      errors.push(`update.json HTTP ${resp ? resp.status : '?'}`);
     }
-  } catch (e) {}
+  } catch (e) {
+    errors.push(`http1: ${e && e.message ? e.message : 'err'}`);
+  }
 
-  // 2. Fallback: GitHub REST API (supports CORS in WebView natively)
+  // 2. Native CapacitorHttp -> GitHub REST API latest release
+  try {
+    const resp = await CapacitorHttp.get({
+      url: GITHUB_API_LATEST,
+      headers: {
+        'Accept': 'application/vnd.github+json',
+        'User-Agent': 'Fisch25D-App',
+        'Cache-Control': 'no-cache'
+      }
+    });
+    if (resp && resp.status >= 200 && resp.status < 300 && resp.data) {
+      const rel = typeof resp.data === 'string' ? JSON.parse(resp.data) : resp.data;
+      const tag = (rel.tag_name || '').replace(/^v/i, '');
+      const asset = (rel.assets || []).find(a => a.name === 'fisch-ota-bundle.zip');
+      if (tag && asset && asset.browser_download_url) {
+        return { manifest: { version: tag, url: asset.browser_download_url }, error: null };
+      }
+      errors.push(`API: нет fisch-ota-bundle.zip (${tag || 'no tag'})`);
+    } else {
+      errors.push(`API HTTP ${resp ? resp.status : '?'}`);
+    }
+  } catch (e) {
+    errors.push(`api: ${e && e.message ? e.message : 'err'}`);
+  }
+
+  // 3. Fallback: WebView fetch on GitHub REST API
   try {
     const res = await fetch(GITHUB_API_LATEST, { cache: 'no-store' });
-    if (!res.ok) return null;
-    const rel = await res.json();
-    const tag = (rel.tag_name || '').replace(/^v/i, '');
-    const asset = (rel.assets || []).find(a => a.name === 'fisch-ota-bundle.zip');
-    if (tag && asset && asset.browser_download_url) {
-      return { version: tag, url: asset.browser_download_url };
+    if (res.ok) {
+      const rel = await res.json();
+      const tag = (rel.tag_name || '').replace(/^v/i, '');
+      const asset = (rel.assets || []).find(a => a.name === 'fisch-ota-bundle.zip');
+      if (tag && asset && asset.browser_download_url) {
+        return { manifest: { version: tag, url: asset.browser_download_url }, error: null };
+      }
+    } else {
+      errors.push(`fetch HTTP ${res.status}`);
     }
-  } catch (e) {}
+  } catch (e) {
+    errors.push(`fetch: ${e && e.message ? e.message : 'err'}`);
+  }
 
-  return null;
+  return { manifest: null, error: errors.slice(0, 2).join(' | ') || 'Не удалось связаться с GitHub' };
 }
 
 function showOtaBanner(version, onApply) {
@@ -61,48 +113,82 @@ function showOtaBanner(version, onApply) {
   dismissBtn.onclick = () => banner.classList.add('hidden');
 }
 
+async function runOtaCheck(onStatus = null, applyImmediately = false) {
+  const report = (msg, isErr = false) => {
+    if (typeof onStatus === 'function') onStatus(msg, isErr);
+  };
+
+  if (!Capacitor.isNativePlatform()) {
+    report(`Веб-версия v${pkg.version} (OTA работает в Android APK)`, false);
+    return;
+  }
+  if (!navigator.onLine) {
+    report('Нет подключения к интернету', true);
+    return;
+  }
+
+  report('Проверка GitHub...', false);
+  const activeVersion = await getActiveVersion();
+  window.__FISCH_APP_VERSION = activeVersion;
+  const verEl = document.getElementById('settings-app-version');
+  if (verEl) verEl.textContent = 'v' + activeVersion;
+
+  const { manifest, error } = await fetchLatestManifest();
+  if (!manifest) {
+    report(`Не найдено: ${error}`, true);
+    return;
+  }
+
+  if (manifest.version === activeVersion) {
+    report(`У тебя последняя версия (v${activeVersion})`, false);
+    return;
+  }
+
+  report(`Найдена v${manifest.version} — скачивание...`, false);
+  try {
+    const bundle = await CapacitorUpdater.download({
+      url: manifest.url,
+      version: manifest.version
+    });
+    try { await CapacitorUpdater.next({ id: bundle.id }); } catch (e) {}
+
+    if (applyImmediately) {
+      report(`Готово! Перезапуск на v${manifest.version}...`, false);
+      await CapacitorUpdater.set({ id: bundle.id });
+    } else {
+      report(`v${manifest.version} скачана и готова к установке`, false);
+      showOtaBanner(manifest.version, async () => {
+        try {
+          await CapacitorUpdater.set({ id: bundle.id });
+        } catch (err) {
+          const b = document.getElementById('ota-banner');
+          if (b) b.classList.add('hidden');
+        }
+      });
+    }
+  } catch (e) {
+    const msg = e && e.message ? e.message : String(e || 'download failed');
+    report(`Ошибка загрузки v${manifest.version}: ${msg}`, true);
+  }
+}
+
 export async function initOtaUpdater() {
+  window.__FISCH_APP_VERSION = pkg.version;
+  window.__checkOtaUpdates = (onStatus) => runOtaCheck(onStatus, true);
+
   if (!Capacitor.isNativePlatform()) return;
 
-  // Обязательно сообщаем Capgo, что текущий бандл успешно загрузился (защита от отката)
   try {
     await CapacitorUpdater.notifyAppReady();
   } catch (e) {
     return;
   }
 
+  const activeVersion = await getActiveVersion();
+  window.__FISCH_APP_VERSION = activeVersion;
+  const verEl = document.getElementById('settings-app-version');
+  if (verEl) verEl.textContent = 'v' + activeVersion;
+
   if (!navigator.onLine) return;
-
-  try {
-    const manifest = await fetchLatestManifest();
-    if (!manifest || !manifest.version || !manifest.url) return;
-
-    const current = await CapacitorUpdater.current();
-    const activeVersion = (current && current.bundle && current.bundle.version && current.bundle.version !== 'builtin')
-      ? current.bundle.version
-      : pkg.version;
-
-    if (manifest.version === activeVersion) return;
-
-    // Скачиваем новый бандл в фоне через нативный Android загрузчик
-    const bundle = await CapacitorUpdater.download({
-      url: manifest.url,
-      version: manifest.version
-    });
-
-    // Планируем автоприменение при следующем перезапуске, даже если игрок закроет баннер
-    try { await CapacitorUpdater.next({ id: bundle.id }); } catch (e) {}
-
-    // И показываем баннер для мгновенного применения прямо сейчас
-    showOtaBanner(manifest.version, async () => {
-      try {
-        await CapacitorUpdater.set(bundle);
-      } catch (err) {
-        const b = document.getElementById('ota-banner');
-        if (b) b.classList.add('hidden');
-      }
-    });
-  } catch (e) {
-    // Нет интернета или сервер недоступен — спокойно работаем оффлайн
-  }
+  await runOtaCheck(null, false);
 }

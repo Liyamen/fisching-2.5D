@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap');
+    input, textarea { user-select: text !important; -webkit-user-select: text !important; }
     * {
       box-sizing: border-box;
       user-select: none;

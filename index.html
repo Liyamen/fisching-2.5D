@@ -315,7 +315,7 @@
     </div>
 
     <!-- SETTINGS MODAL (Graphics + Sound) -->
-    <div id="modal-settings" class="hidden ink-panel rounded-3xl w-full max-w-sm overflow-hidden animate-pop p-4 sm:p-5">
+    <div id="modal-settings" class="hidden ink-panel rounded-3xl w-full max-w-sm max-h-[90vh] overflow-y-auto custom-scroll animate-pop p-4 sm:p-5">
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-lg font-black text-white flex items-center gap-2"><span class="ico-slot" data-ico="gear"></span>Настройки</h2>
         <button data-close-modal class="ink-btn bg-slate-800 text-slate-200 w-9 h-9 rounded-xl font-black text-sm">✕</button>
@@ -334,6 +334,23 @@
             <div id="settings-mute-desc" class="text-[11px] text-slate-400 font-semibold">Включён</div>
           </div>
           <button id="btn-mute" class="ink-btn bg-sky-400 text-slate-950 font-black text-xs px-3.5 py-2 rounded-xl min-w-[82px] inline-flex items-center justify-center gap-1">Вкл</button>
+        </div>
+        <div class="ink-card rounded-2xl p-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-sm font-black text-white flex items-center gap-1.5">Обновления <span id="settings-app-version" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700">v1.3.3</span></div>
+              <div id="settings-ota-status" class="text-[11px] text-slate-400 font-semibold leading-snug mt-0.5">Проверка обновлений через GitHub</div>
+            </div>
+            <button id="btn-check-ota" class="ink-btn bg-emerald-400 text-slate-950 font-black text-xs px-3 py-2 rounded-xl shrink-0">Проверить</button>
+          </div>
+        </div>
+        <div class="ink-card rounded-2xl p-3">
+          <div class="text-sm font-black text-white mb-1.5">Код доступа</div>
+          <div class="flex items-center gap-2">
+            <input id="settings-code-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Введи код..." class="flex-1 min-w-0 bg-slate-950 border-2 border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 select-text" />
+            <button id="btn-redeem-code" class="ink-btn bg-amber-400 text-slate-950 font-black text-xs px-3.5 py-1.5 rounded-xl shrink-0">OK</button>
+          </div>
+          <div id="settings-code-msg" class="hidden text-[11px] font-bold mt-1.5 leading-snug"></div>
         </div>
       </div>
     </div>
