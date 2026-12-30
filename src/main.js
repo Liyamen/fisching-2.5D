@@ -448,7 +448,12 @@ initOtaUpdater();
     baits: { worm: 5, shrimp: 0, glow: 0, magnet: 0, abyss: 0 },
     equippedBait: null,
     rodEnchants: {},       // { rodId: enchantId }
-    activeBuffs: []        // [{ id, name, stat, value, expiresAt }]
+    activeBuffs: [],       // [{ id, name, stat, value, expiresAt }]
+    boatLevel: 0,
+    captainQuestsDone: 0,
+    unlockedLocations: ['pier'],
+    decorBlueprints: [],
+    devUnlockAll: false
   });
 
   let state = defaultState();
@@ -473,6 +478,14 @@ initOtaUpdater();
         if (!state.baits || typeof state.baits !== 'object') state.baits = { worm: 5, shrimp: 0, glow: 0, magnet: 0, abyss: 0 };
         if (!state.rodEnchants || typeof state.rodEnchants !== 'object') state.rodEnchants = {};
         if (!Array.isArray(state.activeBuffs)) state.activeBuffs = [];
+        if (typeof state.boatLevel !== 'number') state.boatLevel = 0;
+        if (typeof state.captainQuestsDone !== 'number') state.captainQuestsDone = 0;
+        if (!Array.isArray(state.unlockedLocations) || !state.unlockedLocations.length) state.unlockedLocations = ['pier'];
+        if (!state.unlockedLocations.includes('pier')) state.unlockedLocations.unshift('pier');
+        if (state.captainQuestsDone >= 10 && !state.unlockedLocations.includes('reef')) state.unlockedLocations.push('reef');
+        if (!Array.isArray(state.decorBlueprints)) state.decorBlueprints = [];
+        if (typeof state.devUnlockAll !== 'boolean') state.devUnlockAll = false;
+        if (!state.devUnlockAll && !state.unlockedLocations.includes(state.locationId)) state.locationId = 'pier';
       }
     } catch (e) {}
     audio.setMuted(!!state.muted);
@@ -484,6 +497,18 @@ initOtaUpdater();
 
   function getRod(id = state.equippedRod) { return RODS.find(r => r.id === id) || RODS[0]; }
   function getLocation(id = state.locationId) { return LOCATIONS.find(l => l.id === id) || LOCATIONS[0]; }
+  function getBoatTier() { return BOAT_TIERS[Math.min(BOAT_TIERS.length - 1, Math.max(0, state.boatLevel || 0))] || BOAT_TIERS[0]; }
+  function isChefUnlocked() { return !!state.devUnlockAll || state.ownedRods.includes('midas'); }
+  function isCaptainUnlocked() { return !!state.devUnlockAll || RODS.every(r => state.ownedRods.includes(r.id)); }
+  function isLocationUnlocked(locId) {
+    if (locId === 'pier') return true;
+    if (state.devUnlockAll) return true;
+    if (locId === 'reef') return (state.captainQuestsDone || 0) >= 10 || (state.unlockedLocations || []).includes('reef');
+    return (state.unlockedLocations || []).includes(locId);
+  }
+  let activeWorldEvent = null; // { ...event, expiresAt }
+  let nextWorldEventAt = Date.now() + 55000;
+
   function getSpecies(id) { return FISH_SPECIES.find(f => f.id === id) || FISH_SPECIES[0]; }
   function calcFishPrice(species, weight, mutationId) {
     const mut = MUTATIONS[mutationId] || MUTATIONS.normal;
@@ -533,6 +558,12 @@ initOtaUpdater();
     outline.userData.isOutline = true;
     mesh.add(outline);
     return outline;
+  }
+
+  function makeOutlinedMesh(geo, mat, scaleFactor = 1.07, color = 0x0b0f19) {
+    const mesh = new THREE.Mesh(geo, mat);
+    addInkOutline(mesh, scaleFactor, color);
+    return mesh;
   }
 
   // Pattern texture cache (v1.1: countershading + gill arch + stylized markings)
@@ -2072,6 +2103,207 @@ initOtaUpdater();
   captainBoatGroup.rotation.y = 1.18;
   scene.add(captainBoatGroup);
 
+  function syncNpcVisibility() {
+    const showChef = isChefUnlocked();
+    const showCap = isCaptainUnlocked();
+    if (chefBobGroup) chefBobGroup.visible = showChef;
+    if (cookingTableGroup) cookingTableGroup.visible = showChef;
+    if (captainBoatGroup) captainBoatGroup.visible = showCap;
+    if (typeof scheduleShadowBake === 'function') scheduleShadowBake();
+  }
+  syncNpcVisibility();
+
+  // =========================================================================
+  // 5C. FLOATING 3D SEA TREASURES (Chests, Message Bottles, Debris)
+  // =========================================================================
+  const seaLootGroup = new THREE.Group();
+  scene.add(seaLootGroup);
+  const seaLootItems = []; // [{ id, kind, name, mesh, basePos, phase, expiresAt }]
+  let nextSeaLootAt = Date.now() + 14000;
+
+  function buildSeaLootMesh(kind) {
+    const g = new THREE.Group();
+    if (kind === 'chest') {
+      const box = makeOutlinedMesh(new THREE.BoxGeometry(0.68, 0.42, 0.46), makeToonMat(0x92400e), 1.07);
+      box.position.y = 0.16; g.add(box);
+      const lid = makeOutlinedMesh(new THREE.BoxGeometry(0.72, 0.14, 0.50), makeToonMat(0xb45309), 1.07);
+      lid.position.y = 0.40; g.add(lid);
+      const band = makeOutlinedMesh(new THREE.BoxGeometry(0.14, 0.46, 0.52), makeToonMat(0xfbbf24), 1.06);
+      band.position.y = 0.24; g.add(band);
+      const lock = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.08), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      lock.position.set(0, 0.30, 0.25); g.add(lock);
+    } else if (kind === 'bottle') {
+      const body = makeOutlinedMesh(new THREE.CylinderGeometry(0.16, 0.18, 0.56, 7), makeToonMat(0x2dd4bf, { transparent: true, opacity: 0.88 }), 1.08);
+      body.rotation.z = 0.55; body.position.y = 0.20; g.add(body);
+      const neck = makeOutlinedMesh(new THREE.CylinderGeometry(0.07, 0.11, 0.22, 6), makeToonMat(0x5eead4), 1.08);
+      neck.rotation.z = 0.55; neck.position.set(-0.20, 0.40, 0); g.add(neck);
+      const cork = makeOutlinedMesh(new THREE.CylinderGeometry(0.065, 0.06, 0.10, 6), makeToonMat(0xd97706), 1.08);
+      cork.rotation.z = 0.55; cork.position.set(-0.28, 0.48, 0); g.add(cork);
+      const scroll = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.32, 6), new THREE.MeshBasicMaterial({ color: 0xfef3c7 }));
+      scroll.rotation.z = 0.55; scroll.position.y = 0.18; g.add(scroll);
+    } else {
+      const plank1 = makeOutlinedMesh(new THREE.BoxGeometry(0.85, 0.08, 0.26), makeToonMat(0x78350f), 1.06);
+      plank1.position.set(0, 0.05, 0.12); plank1.rotation.y = 0.25; g.add(plank1);
+      const plank2 = makeOutlinedMesh(new THREE.BoxGeometry(0.76, 0.08, 0.24), makeToonMat(0x92400e), 1.06);
+      plank2.position.set(-0.08, 0.04, -0.14); plank2.rotation.y = -0.3; g.add(plank2);
+      const barrel = makeOutlinedMesh(new THREE.CylinderGeometry(0.22, 0.22, 0.44, 8), makeToonMat(0xb45309), 1.07);
+      barrel.rotation.z = 1.15; barrel.position.set(0.08, 0.22, 0); g.add(barrel);
+    }
+    const glow = new THREE.Mesh(
+      new THREE.RingGeometry(0.42, 0.62, 18),
+      new THREE.MeshBasicMaterial({ color: kind === 'chest' ? 0xfbbf24 : (kind === 'bottle' ? 0x38bdf8 : 0xfb923c), transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+    );
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.y = 0.04;
+    g.add(glow);
+    g.userData.glow = glow;
+    return g;
+  }
+
+  function updateSeaLootButton() {
+    const btn = document.getElementById('btn-sea-loot');
+    if (!btn) return;
+    if (!seaLootItems.length) {
+      btn.classList.add('hidden');
+      btn.classList.remove('inline-flex');
+      return;
+    }
+    const item = seaLootItems[0];
+    btn.classList.remove('hidden');
+    btn.classList.add('inline-flex');
+    btn.innerHTML = `${ico(item.kind === 'chest' ? 'coin' : (item.kind === 'bottle' ? 'bait' : 'island'), 'w-3.5 h-3.5')}<span>Подобрать: ${item.name}</span>`;
+  }
+
+  function spawnSeaLoot() {
+    if (seaLootItems.length >= 2) return;
+    const roll = Math.random();
+    const kind = roll < 0.38 ? 'chest' : (roll < 0.72 ? 'bottle' : 'debris');
+    const name = kind === 'chest' ? 'Сундук' : (kind === 'bottle' ? 'Бутылка с картой' : 'Обломки');
+    const spots = [
+      new THREE.Vector3(-2.4, 0.04, 2.5),
+      new THREE.Vector3(2.9, 0.04, 2.8),
+      new THREE.Vector3(0.4, 0.04, 4.1),
+      new THREE.Vector3(-3.3, 0.04, 0.9),
+      new THREE.Vector3(3.8, 0.04, 0.6)
+    ];
+    const basePos = spots[Math.floor(Math.random() * spots.length)].clone();
+    basePos.x += (Math.random() - 0.5) * 0.7;
+    basePos.z += (Math.random() - 0.5) * 0.7;
+    const mesh = buildSeaLootMesh(kind);
+    mesh.position.copy(basePos);
+    mesh.userData.seaLootId = state.nextUid++;
+    seaLootGroup.add(mesh);
+    seaLootItems.push({
+      id: mesh.userData.seaLootId,
+      kind,
+      name,
+      mesh,
+      basePos,
+      phase: Math.random() * Math.PI * 2,
+      expiresAt: Date.now() + 45000
+    });
+    spawnRipple(basePos.x, basePos.z, 1.3, 0xfef08a);
+    updateSeaLootButton();
+  }
+
+  function collectSeaLoot(itemId) {
+    const idx = seaLootItems.findIndex(x => x.id === itemId);
+    if (idx === -1) return;
+    const item = seaLootItems[idx];
+    seaLootGroup.remove(item.mesh);
+    seaLootItems.splice(idx, 1);
+
+    const boat = getBoatTier();
+    const mult = boat.lootBonus || 1.0;
+    const parts = [];
+
+    if (item.kind === 'chest') {
+      const c = Math.round((120 + Math.random() * 240) * mult);
+      const p = Math.max(1, Math.round((1 + Math.random() * 2) * mult));
+      state.coins += c;
+      state.pearls += p;
+      parts.push(`+${c} монет`, `+${p} ракуш.`);
+      if (Math.random() < 0.28 * mult) {
+        state.relics = (state.relics || 0) + 1;
+        parts.push('+1 Реликвия!');
+      }
+    } else if (item.kind === 'bottle') {
+      const c = Math.round((80 + Math.random() * 140) * mult);
+      const p = Math.max(1, Math.round((1 + Math.random() * 1.5) * mult));
+      state.coins += c;
+      state.pearls += p;
+      const bait = BAITS[Math.floor(Math.random() * BAITS.length)];
+      const qty = Math.max(2, Math.round(3 * mult));
+      state.baits[bait.id] = (state.baits[bait.id] || 0) + qty;
+      parts.push(`+${qty} ${bait.name}`, `+${p} ракуш.`, `+${c} мон.`);
+    } else {
+      const c = Math.round((70 + Math.random() * 150) * mult);
+      const p = Math.max(1, Math.round(1 * mult));
+      state.coins += c;
+      state.pearls += p;
+      parts.push(`+${c} монет`, `+${p} ракуш.`);
+      const missing = DECOR_BLUEPRINTS.filter(d => !(state.decorBlueprints || []).includes(d.id));
+      if (missing.length && Math.random() < 0.42) {
+        const bp = missing[Math.floor(Math.random() * missing.length)];
+        state.decorBlueprints.push(bp.id);
+        parts.push(`Чертёж: ${bp.name}!`);
+      }
+    }
+
+    spawnRipple(item.basePos.x, item.basePos.z, 1.8, 0xfbbf24);
+    audio.coin();
+    haptic([20, 20, 30]);
+    saveState();
+    updateHUD();
+    updateSeaLootButton();
+    spawnFloatingText(`${item.name}: ${parts.join(' • ')}`, '#fbbf24');
+  }
+
+  const btnSeaLoot = document.getElementById('btn-sea-loot');
+  if (btnSeaLoot) {
+    btnSeaLoot.addEventListener('click', () => {
+      if (seaLootItems.length) collectSeaLoot(seaLootItems[0].id);
+    });
+  }
+
+  const lootRaycaster = new THREE.Raycaster();
+  const lootPointer = new THREE.Vector2();
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    if (!seaLootItems.length || phase === 'reeling') return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    lootPointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    lootPointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    lootRaycaster.setFromCamera(lootPointer, camera);
+    const hits = lootRaycaster.intersectObjects(seaLootGroup.children, true);
+    if (hits.length) {
+      let obj = hits[0].object;
+      while (obj && obj.parent && obj.parent !== seaLootGroup) obj = obj.parent;
+      if (obj && obj.userData && obj.userData.seaLootId) {
+        collectSeaLoot(obj.userData.seaLootId);
+      }
+    }
+  });
+
+  function updateWorldEventPill() {
+    const el = document.getElementById('world-event-pill');
+    if (!el) return;
+    const now = Date.now();
+    if (!activeWorldEvent || activeWorldEvent.expiresAt <= now) {
+      activeWorldEvent = null;
+      el.classList.add('hidden');
+      el.classList.remove('inline-flex');
+      return;
+    }
+    const rem = Math.max(0, Math.ceil((activeWorldEvent.expiresAt - now) / 1000));
+    const mm = Math.floor(rem / 60);
+    const ss = String(rem % 60).padStart(2, '0');
+    el.classList.remove('hidden');
+    el.classList.add('inline-flex');
+    el.style.color = activeWorldEvent.color;
+    el.title = activeWorldEvent.desc;
+    el.innerHTML = `${ico('aurora', 'w-3.5 h-3.5')}<span>${activeWorldEvent.name} ${mm}:${ss}</span>`;
+  }
+
   buildDiorama(state.locationId);
   updateRodVisual();
 
@@ -2296,6 +2528,27 @@ initOtaUpdater();
     { id: 'feast', name: 'Королевский ужин', desc: '+40% Цена улова на 4 мин', stat: 'price', value: 0.40, duration: 240, reqText: '1 Эпич.+ или с мутацией', match: f => (f.mutationId && f.mutationId !== 'normal') || ['epic','legendary','mythic'].includes(getSpecies(f.speciesId).rarity), count: 1, color: '#facc15' }
   ];
 
+  const BOAT_TIERS = [
+    { level: 0, name: 'Весельная шлюпка', costCoins: 0, costPearls: 0, lootFreq: 1.0, lootBonus: 1.0, luck: 0, weightBonus: 0, desc: 'Простая деревянная лодка у Тихого пирса.' },
+    { level: 1, name: 'Моторный катер', costCoins: 1500, costPearls: 5, lootFreq: 1.25, lootBonus: 1.2, luck: 6, weightBonus: 0.10, desc: 'Сокровища всплывают на 25% чаще, +10% к весу рыбы.' },
+    { level: 2, name: 'Парусный траулер', costCoins: 6000, costPearls: 15, lootFreq: 1.45, lootBonus: 1.45, luck: 15, weightBonus: 0.20, desc: '+45% лута из сундуков и бутылок, +15 удачи.' },
+    { level: 3, name: 'Глубоководный батискаф', costCoins: 18000, costPearls: 35, lootFreq: 1.75, lootBonus: 1.8, luck: 25, weightBonus: 0.30, desc: 'Максимум наград в море и особых событиях, +25 удачи.' }
+  ];
+
+  const DECOR_BLUEPRINTS = [
+    { id: 'lantern', name: 'Фонарь моряка', bonusPct: 5, desc: '+5% к доходу аквариума' },
+    { id: 'wheel', name: 'Штурвал удачи', bonusPct: 5, desc: '+5% к доходу аквариума' },
+    { id: 'arch', name: 'Коралловая арка', bonusPct: 5, desc: '+5% к доходу аквариума' },
+    { id: 'whale', name: 'Статуя кита', bonusPct: 5, desc: '+5% к доходу аквариума' },
+    { id: 'anchor', name: 'Золотой якорь', bonusPct: 5, desc: '+5% к доходу аквариума' }
+  ];
+
+  const WORLD_EVENTS = [
+    { id: 'gold_rush', name: 'Косяк золотых рыб', duration: 75, color: '#fbbf24', desc: '+35% мутация • +30% скорость клёва', mutBonus: 0.35, speedBonus: 0.30, luckBonus: 10, lootMult: 1.0 },
+    { id: 'treasure_tide', name: 'Прилив сокровищ', duration: 75, color: '#38bdf8', desc: 'Сундуки и бутылки всплывают в 2.5× чаще!', mutBonus: 0, speedBonus: 0.1, luckBonus: 8, lootMult: 2.5 },
+    { id: 'abyss_surge', name: 'Зов глубин', duration: 75, color: '#c084fc', desc: '+30 удачи • выше шанс Реликвий', mutBonus: 0.15, speedBonus: 0.15, luckBonus: 30, lootMult: 1.3 }
+  ];
+
   const BAITS = [
     { id: 'worm', name: 'Морской червь', desc: '+15% клёв, +10 Удача', costCoins: 30, costPearls: 0, qty: 5, luck: 10, speed: 0.15, weight: 0, mutation: 0, color: '#fb7185' },
     { id: 'shrimp', name: 'Тигровая креветка', desc: '+25 Удача, +20% Вес', costCoins: 90, costPearls: 0, qty: 5, luck: 25, speed: 0.10, weight: 0.20, mutation: 0, color: '#fb923c' },
@@ -2351,6 +2604,14 @@ initOtaUpdater();
       if (ench.mutation) out.mutation += ench.mutation;
       if (ench.price) out.price += ench.price;
       if (ench.control) out.control += ench.control;
+    }
+    const boat = getBoatTier();
+    out.luck += boat.luck || 0;
+    out.weight += boat.weightBonus || 0;
+    if (activeWorldEvent && activeWorldEvent.expiresAt > Date.now()) {
+      out.luck += activeWorldEvent.luckBonus || 0;
+      out.mutation += activeWorldEvent.mutBonus || 0;
+      out.speed += activeWorldEvent.speedBonus || 0;
     }
     return out;
   }
@@ -2635,7 +2896,7 @@ initOtaUpdater();
   // =========================================================================
   // 10. UI & MODALS CONTROLLER
   // =========================================================================
-  const modals = ['modal-showcase', 'modal-island', 'modal-workshop', 'modal-inventory', 'modal-shop', 'modal-appraise', 'modal-bestiary', 'modal-weather', 'modal-settings'];
+  const modals = ['modal-showcase', 'modal-island', 'modal-workshop', 'modal-inventory', 'modal-shop', 'modal-appraise', 'modal-bestiary', 'modal-weather', 'modal-settings', 'modal-map'];
   let showcaseItemUid = null;
   let appraiseSelectedUid = null;
 
@@ -2664,24 +2925,54 @@ initOtaUpdater();
   let activeIslandTab = 'orders';
 
   const ORDER_TEMPLATES = [
-    { npc: 'Шеф Боб', npcIcon: 'npcChef', type: 'catch_any', target: 3, rewardCoins: 140, rewardPearls: 1, title: 'Свежий улов: поймай 3 любые рыбы' },
-    { npc: 'Шеф Боб', npcIcon: 'npcChef', type: 'catch_weight', minW: 3.0, target: 2, rewardCoins: 240, rewardPearls: 2, title: 'Крупная рыба: поймай 2 рыбы от 3 кг' },
+    { npc: 'Коллекционер Мира', npcIcon: 'npcCollector', type: 'catch_any', target: 3, rewardCoins: 130, rewardPearls: 1, title: 'Первая коллекция: поймай 3 любые рыбы' },
     { npc: 'Коллекционер Мира', npcIcon: 'npcCollector', type: 'catch_mutation', target: 1, rewardCoins: 320, rewardPearls: 3, title: 'Диковинка: поймай рыбу с любой мутацией' },
     { npc: 'Коллекционер Мира', npcIcon: 'npcCollector', type: 'catch_rare', target: 1, rewardCoins: 280, rewardPearls: 2, title: 'Редкий экземпляр: поймай Редкую рыбу или выше' },
-    { npc: 'Старый Капитан', npcIcon: 'npcCaptain', type: 'perfect_cast', target: 2, rewardCoins: 180, rewardPearls: 2, title: 'Мастер заброса: сделай 2 Идеальных заброса' },
-    { npc: 'Старый Капитан', npcIcon: 'npcCaptain', type: 'catch_loc', loc: 'reef', target: 2, rewardCoins: 260, rewardPearls: 2, title: 'Экспедиция: поймай 2 рыбы на Туманном рифе' },
-    { npc: 'Старый Капитан', npcIcon: 'npcCaptain', type: 'catch_loc', loc: 'abyss', target: 2, rewardCoins: 420, rewardPearls: 4, title: 'Зов глубины: поймай 2 рыбы в Разломе Бездны' }
+    { npc: 'Шеф Боб', npcIcon: 'npcChef', req: 'chef', type: 'catch_any', target: 3, rewardCoins: 170, rewardPearls: 2, title: 'Свежий улов для ухи: поймай 3 рыбы' },
+    { npc: 'Шеф Боб', npcIcon: 'npcChef', req: 'chef', type: 'catch_weight', minW: 3.0, target: 2, rewardCoins: 260, rewardPearls: 2, title: 'Крупная рыба на гриль: поймай 2 рыбы от 3 кг' },
+    { npc: 'Старый Капитан', npcIcon: 'npcCaptain', req: 'captain', type: 'perfect_cast', target: 2, rewardCoins: 220, rewardPearls: 2, title: 'Мастер заброса: сделай 2 Идеальных заброса' },
+    { npc: 'Старый Капитан', npcIcon: 'npcCaptain', req: 'captain', type: 'catch_any', target: 4, rewardCoins: 260, rewardPearls: 2, title: 'Припасы на борт: поймай 4 любые рыбы' },
+    { npc: 'Старый Капитан', npcIcon: 'npcCaptain', req: 'captain', type: 'catch_weight', minW: 4.0, target: 2, rewardCoins: 320, rewardPearls: 3, title: 'Трофей в трюм: поймай 2 рыбы от 4 кг' },
+    { npc: 'Старый Капитан', npcIcon: 'npcCaptain', req: 'captain', type: 'catch_rare', target: 1, rewardCoins: 340, rewardPearls: 3, title: 'Редкость для навигатора: поймай Редкую рыбу+' },
+    { npc: 'Старый Капитан', npcIcon: 'npcCaptain', req: 'captain', locReq: 'reef', type: 'catch_loc', loc: 'reef', target: 2, rewardCoins: 360, rewardPearls: 3, title: 'Экспедиция: поймай 2 рыбы на Туманном рифе' },
+    { npc: 'Старый Капитан', npcIcon: 'npcCaptain', req: 'captain', locReq: 'abyss', type: 'catch_loc', loc: 'abyss', target: 2, rewardCoins: 480, rewardPearls: 4, title: 'Зов глубины: поймай 2 рыбы в Разломе Бездны' }
   ];
 
-  function createOrder(excludeTitles = []) {
-    const pool = ORDER_TEMPLATES.filter(t => !excludeTitles.includes(t.title));
-    const tpl = pool[Math.floor(Math.random() * pool.length)] || ORDER_TEMPLATES[0];
+  function getAvailableOrderPool() {
+    const chefOk = isChefUnlocked();
+    const capOk = isCaptainUnlocked();
+    return ORDER_TEMPLATES.filter(t => {
+      if (t.req === 'chef' && !chefOk) return false;
+      if (t.req === 'captain' && !capOk) return false;
+      if (t.locReq && !isLocationUnlocked(t.locReq)) return false;
+      return true;
+    });
+  }
+
+  function createOrder(excludeTitles = [], preferCaptain = false) {
+    const avail = getAvailableOrderPool();
+    let pool = avail.filter(t => !excludeTitles.includes(t.title));
+    if (preferCaptain) {
+      const capPool = pool.filter(t => t.npc === 'Старый Капитан');
+      if (capPool.length) pool = capPool;
+    }
+    const tpl = pool[Math.floor(Math.random() * pool.length)] || avail[0] || ORDER_TEMPLATES[0];
     return Object.assign({ id: state.nextUid++, progress: 0 }, tpl);
   }
 
   function ensureOrders() {
+    const chefOk = isChefUnlocked();
+    const capOk = isCaptainUnlocked();
+    state.orders = state.orders.filter(o => {
+      if (o.npc === 'Шеф Боб' && !chefOk) return false;
+      if (o.npc === 'Старый Капитан' && !capOk) return false;
+      if (o.loc && !isLocationUnlocked(o.loc)) return false;
+      return true;
+    });
     while (state.orders.length < 3) {
-      state.orders.push(createOrder(state.orders.map(o => o.title)));
+      const hasCap = state.orders.some(o => o.npc === 'Старый Капитан');
+      const needCap = capOk && (state.captainQuestsDone || 0) < 10 && !hasCap;
+      state.orders.push(createOrder(state.orders.map(o => o.title), needCap));
     }
   }
   ensureOrders();
@@ -2711,7 +3002,8 @@ initOtaUpdater();
     if (state.aquariumLevel <= 0 || !state.aquariumFish.length) return 0;
     const tier = AQUARIUM_TIERS[state.aquariumLevel] || AQUARIUM_TIERS[1];
     const sum = state.aquariumFish.reduce((acc, f) => acc + Math.max(4, Math.round(f.price * 0.14)), 0);
-    return Math.round(sum * tier.mult);
+    const bpBonus = 1 + (state.decorBlueprints ? state.decorBlueprints.length * 0.05 : 0);
+    return Math.round(sum * tier.mult * bpBonus);
   }
 
   function tickPassiveIncome() {
@@ -2755,6 +3047,22 @@ initOtaUpdater();
 
     if (activeIslandTab === 'orders') {
       ensureOrders();
+      const chefOk = isChefUnlocked();
+      const capOk = isCaptainUnlocked();
+      const reefOk = isLocationUnlocked('reef');
+      if (!chefOk || !capOk || !reefOk) {
+        const progCard = document.createElement('div');
+        progCard.className = 'ink-card rounded-2xl p-3 border-sky-500/40 space-y-1';
+        if (!chefOk) {
+          progCard.innerHTML = `<div class="text-xs font-black text-amber-300">Следующая цель: Шеф Боб</div><div class="text-[11px] text-slate-300 font-semibold">Купи удочку «Золотой трезубец», чтобы на острове появился Шеф Боб с кухней и квестами.</div>`;
+        } else if (!capOk) {
+          progCard.innerHTML = `<div class="text-xs font-black text-sky-300">Следующая цель: Старый Капитан (${state.ownedRods.length}/${RODS.length} удочек)</div><div class="text-[11px] text-slate-300 font-semibold">Открой все удочки в магазине — к пирсу приплывёт Капитан с квестами и наживками!</div>`;
+        } else if (!reefOk) {
+          const doneC = Math.min(10, state.captainQuestsDone || 0);
+          progCard.innerHTML = `<div class="flex items-center justify-between text-xs font-black text-teal-300"><span>Путь к Туманному рифу</span><span>${doneC} / 10 квестов Капитана</span></div><div class="h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800"><div class="h-full bg-teal-400" style="width:${doneC*10}%"></div></div>`;
+        }
+        wrap.appendChild(progCard);
+      }
       state.orders.forEach((o, idx) => {
         const done = o.progress >= o.target;
         const pct = Math.min(100, Math.round((o.progress / o.target) * 100));
@@ -2786,6 +3094,13 @@ initOtaUpdater();
         if (claimBtn) claimBtn.addEventListener('click', () => {
           state.coins += o.rewardCoins;
           state.pearls += o.rewardPearls;
+          if (o.npc === 'Старый Капитан') {
+            state.captainQuestsDone = (state.captainQuestsDone || 0) + 1;
+            if (state.captainQuestsDone >= 10 && !state.unlockedLocations.includes('reef')) {
+              state.unlockedLocations.push('reef');
+              spawnFloatingText('ОТКРЫТ ОСТРОВ: ТУМАННЫЙ РИФ!', '#2dd4bf');
+            }
+          }
           state.orders.splice(idx, 1);
           ensureOrders();
           audio.coin();
@@ -3074,6 +3389,18 @@ initOtaUpdater();
     wrap.innerHTML = '';
 
     if (activeWsTab === 'kitchen') {
+      if (!isChefUnlocked()) {
+        const lockCard = document.createElement('div');
+        lockCard.className = 'ink-card rounded-2xl p-5 text-center space-y-2.5';
+        lockCard.innerHTML = `
+          <div class="text-base font-black text-amber-300">Кухня Боба закрыта</div>
+          <p class="text-xs text-slate-300 font-semibold">Открой удочку <b>«Золотой трезубец»</b> в магазине удочек, чтобы на пирс пришёл Шеф Боб и открылись рецепты блюд.</p>
+          <button id="ws-go-rods-1" class="ink-btn bg-amber-400 text-slate-950 font-black text-xs px-4 py-2 rounded-xl">Открыть магазин удочек</button>
+        `;
+        lockCard.querySelector('#ws-go-rods-1').addEventListener('click', () => { renderShop(); openModal('modal-shop'); });
+        wrap.appendChild(lockCard);
+        return;
+      }
       const unlockedFish = state.inventory.filter(f => !f.locked);
       const intro = document.createElement('div');
       intro.className = 'text-xs text-slate-300 font-semibold mb-1';
@@ -3121,6 +3448,18 @@ initOtaUpdater();
         wrap.appendChild(card);
       });
     } else if (activeWsTab === 'baits') {
+      if (!isCaptainUnlocked()) {
+        const lockCard = document.createElement('div');
+        lockCard.className = 'ink-card rounded-2xl p-5 text-center space-y-2.5';
+        lockCard.innerHTML = `
+          <div class="text-base font-black text-sky-300">Наживки закрыты</div>
+          <p class="text-xs text-slate-300 font-semibold">Открой <b>все удочки</b> (${state.ownedRods.length}/${RODS.length}), чтобы приплыл Старый Капитан со своим кораблём, квестами и наживками!</p>
+          <button id="ws-go-rods-2" class="ink-btn bg-amber-400 text-slate-950 font-black text-xs px-4 py-2 rounded-xl">Открыть магазин удочек</button>
+        `;
+        lockCard.querySelector('#ws-go-rods-2').addEventListener('click', () => { renderShop(); openModal('modal-shop'); });
+        wrap.appendChild(lockCard);
+        return;
+      }
       BAITS.forEach(bait => {
         const count = state.baits[bait.id] || 0;
         const isEq = state.equippedBait === bait.id && count > 0;
@@ -3268,29 +3607,173 @@ initOtaUpdater();
     renderLocationBar();
   }
 
+  let activeMapTab = 'islands';
+
   function renderLocationBar() {
     const bar = document.getElementById('location-bar');
+    if (!bar) return;
     bar.innerHTML = '';
-    LOCATIONS.forEach(loc => {
-      const active = loc.id === state.locationId;
-      const btn = document.createElement('button');
-      btn.className = `ink-btn rounded-lg px-2 py-0.5 text-[11px] font-extrabold flex items-center gap-1 shrink-0 ${
-        active ? 'bg-sky-400 text-slate-950' : 'bg-slate-800/90 text-slate-200'
-      }`;
-      btn.innerHTML = `${ico(loc.icon, 'w-3.5 h-3.5')}<span>${loc.name}</span>`;
-      btn.addEventListener('click', () => {
-        if (loc.id === state.locationId) return;
-        audio.uiClick();
-        if (phase !== 'idle') cancelFishing();
-        state.locationId = loc.id;
-        saveState();
-        buildDiorama(loc.id);
-        updateHUD();
-        spawnFloatingText(loc.name, '#38bdf8');
-      });
-      bar.appendChild(btn);
+    const loc = getLocation();
+    const boat = getBoatTier();
+    const btn = document.createElement('button');
+    btn.id = 'btn-open-map';
+    btn.className = 'ink-btn bg-sky-400 text-slate-950 rounded-lg px-2.5 py-1 text-[11px] sm:text-xs font-black flex items-center gap-1.5 shrink-0';
+    btn.innerHTML = `${ico(loc.icon, 'w-4 h-4')}<span>${loc.name}</span><span class="bg-slate-950/20 px-1.5 py-0.2 rounded text-[10px]">Карта • Ур.${boat.level + 1}</span>`;
+    btn.addEventListener('click', () => {
+      audio.uiClick();
+      renderMapModal();
+      openModal('modal-map');
     });
+    bar.appendChild(btn);
   }
+
+  function renderMapModal() {
+    document.getElementById('map-coins').textContent = state.coins.toLocaleString('ru-RU');
+    document.getElementById('map-pearls').textContent = state.pearls.toLocaleString('ru-RU');
+    document.querySelectorAll('.map-tab-btn').forEach(btn => {
+      const active = btn.dataset.mapTab === activeMapTab;
+      btn.className = `map-tab-btn flex-1 ink-btn font-black text-xs sm:text-sm py-2 rounded-xl ${
+        active ? 'bg-sky-400 text-slate-950' : 'bg-slate-800 text-slate-200'
+      }`;
+    });
+    const wrap = document.getElementById('map-tab-content');
+    wrap.innerHTML = '';
+
+    if (activeMapTab === 'islands') {
+      const reefUn = isLocationUnlocked('reef');
+      const abyssUn = isLocationUnlocked('abyss');
+      const mapSvg = document.createElement('div');
+      mapSvg.className = 'ink-card rounded-2xl p-3 bg-gradient-to-br from-sky-950 via-cyan-950 to-slate-950';
+      mapSvg.innerHTML = `
+        <svg viewBox="0 0 420 110" class="w-full h-24 sm:h-28 select-none">
+          <path d="M 75 62 Q 145 28 210 56 T 345 48" fill="none" stroke="${reefUn ? '#38bdf8' : '#475569'}" stroke-width="3" stroke-dasharray="6 5" />
+          <g transform="translate(75,62)">
+            <circle r="20" fill="${state.locationId==='pier'?'#38bdf8':'#1e293b'}" stroke="#090d16" stroke-width="3"/>
+            <text y="4" text-anchor="middle" fill="${state.locationId==='pier'?'#090d16':'#e2e8f0'}" font-size="11" font-weight="900">I</text>
+            <text y="34" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="800">Тихий пирс</text>
+          </g>
+          <g transform="translate(210,56)">
+            <circle r="20" fill="${state.locationId==='reef'?'#2dd4bf':(reefUn?'#1e293b':'#0f172a')}" stroke="#090d16" stroke-width="3"/>
+            <text y="4" text-anchor="middle" fill="${reefUn?'#5eead4':'#94a3b8'}" font-size="11" font-weight="900">${reefUn ? 'II' : 'ЗАМ.'}</text>
+            <text y="34" text-anchor="middle" fill="${reefUn?'#f8fafc':'#64748b'}" font-size="10" font-weight="800">Туманный риф</text>
+          </g>
+          <g transform="translate(345,48)">
+            <circle r="20" fill="${state.locationId==='abyss'?'#c084fc':(abyssUn?'#1e293b':'#0f172a')}" stroke="#090d16" stroke-width="3"/>
+            <text y="4" text-anchor="middle" fill="${abyssUn?'#e879f9':'#94a3b8'}" font-size="11" font-weight="900">${abyssUn ? 'III' : 'ЗАМ.'}</text>
+            <text y="34" text-anchor="middle" fill="${abyssUn?'#f8fafc':'#64748b'}" font-size="10" font-weight="800">Разлом Бездны</text>
+          </g>
+        </svg>
+      `;
+      wrap.appendChild(mapSvg);
+
+      LOCATIONS.forEach(loc => {
+        const unlocked = isLocationUnlocked(loc.id);
+        const current = state.locationId === loc.id;
+        let lockReason = '';
+        if (!unlocked) {
+          if (loc.id === 'reef') {
+            if (!isCaptainUnlocked()) {
+              lockReason = `Открой все удочки (${state.ownedRods.length}/${RODS.length}), затем выполни 10 квестов Капитана`;
+            } else {
+              lockReason = `Выполни квесты Старого Капитана: ${Math.min(10, state.captainQuestsDone || 0)} / 10`;
+            }
+          } else if (loc.id === 'abyss') {
+            lockReason = 'Квесты Туманного рифа — в следующем обновлении';
+          }
+        }
+        const card = document.createElement('div');
+        card.className = `ink-card rounded-2xl p-3.5 flex items-center justify-between gap-3 ${current ? 'ring-2 ring-sky-400' : (!unlocked ? 'opacity-80' : '')}`;
+        card.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              ${ico(loc.icon, 'w-5 h-5')}
+              <span class="font-black text-sm text-white">${loc.name}</span>
+              ${current ? '<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-sky-400/20 text-sky-300">Ты здесь</span>' : ''}
+              ${!unlocked ? '<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">Закрыто</span>' : ''}
+            </div>
+            <div class="text-xs text-slate-400 font-semibold mt-0.5">${unlocked ? loc.desc : lockReason}</div>
+          </div>
+          <button data-sail class="ink-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-black ${
+            current ? 'bg-slate-800 text-slate-400 cursor-default' : (unlocked ? 'bg-sky-400 text-slate-950' : 'bg-slate-900 text-slate-500 cursor-not-allowed')
+          }">${current ? 'На месте' : (unlocked ? 'Отплыть' : 'Замок')}</button>
+        `;
+        const btn = card.querySelector('[data-sail]');
+        if (unlocked && !current) {
+          btn.addEventListener('click', () => {
+            audio.uiClick();
+            if (phase !== 'idle') cancelFishing();
+            state.locationId = loc.id;
+            saveState();
+            buildDiorama(loc.id);
+            updateHUD();
+            closeAllModals();
+            spawnFloatingText(`Приплыли: ${loc.name}!`, '#38bdf8');
+          });
+        }
+        wrap.appendChild(card);
+      });
+    } else {
+      const curBoat = getBoatTier();
+      const nextBoat = BOAT_TIERS[curBoat.level + 1] || null;
+      const hero = document.createElement('div');
+      hero.className = 'ink-card rounded-2xl p-4 space-y-2.5';
+      hero.innerHTML = `
+        <div>
+          <div class="text-[10px] font-black uppercase text-sky-300">Твоя лодка • Уровень ${curBoat.level + 1} / ${BOAT_TIERS.length}</div>
+          <div class="text-base font-black text-white">${curBoat.name}</div>
+          <div class="text-xs text-slate-300 font-semibold mt-0.5">${curBoat.desc}</div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-slate-950/70 rounded-xl p-2 border border-slate-800"><div class="text-[10px] text-slate-400 font-bold">Сокровища</div><div class="text-xs font-black text-amber-300">×${curBoat.lootBonus.toFixed(2)}</div></div>
+          <div class="bg-slate-950/70 rounded-xl p-2 border border-slate-800"><div class="text-[10px] text-slate-400 font-bold">Удача</div><div class="text-xs font-black text-emerald-300">+${curBoat.luck}</div></div>
+          <div class="bg-slate-950/70 rounded-xl p-2 border border-slate-800"><div class="text-[10px] text-slate-400 font-bold">Вес рыбы</div><div class="text-xs font-black text-sky-300">+${Math.round(curBoat.weightBonus * 100)}%</div></div>
+        </div>
+        ${nextBoat ? (() => {
+          const canBuy = state.coins >= nextBoat.costCoins && state.pearls >= nextBoat.costPearls;
+          return `<button id="btn-upgrade-boat" class="w-full ink-btn py-2.5 rounded-xl text-xs font-black ${canBuy ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}">Улучшить до «${nextBoat.name}» (${nextBoat.costCoins.toLocaleString('ru-RU')} мон. + ${nextBoat.costPearls} рак.)</button>`;
+        })() : '<div class="text-xs font-black text-emerald-300 text-center">Лодка прокачана на максимум!</div>'}
+      `;
+      const upBtn = hero.querySelector('#btn-upgrade-boat');
+      if (upBtn && nextBoat && state.coins >= nextBoat.costCoins && state.pearls >= nextBoat.costPearls) {
+        upBtn.addEventListener('click', () => {
+          state.coins -= nextBoat.costCoins;
+          state.pearls -= nextBoat.costPearls;
+          state.boatLevel = nextBoat.level;
+          audio.coin();
+          haptic([20, 30, 30]);
+          saveState();
+          updateHUD();
+          renderMapModal();
+          spawnFloatingText(`Новая лодка: ${nextBoat.name}!`, '#fbbf24');
+        });
+      }
+      wrap.appendChild(hero);
+
+      const bpCard = document.createElement('div');
+      bpCard.className = 'ink-card rounded-2xl p-3.5 space-y-2';
+      const foundSet = new Set(state.decorBlueprints || []);
+      bpCard.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-black text-white">Чертежи декора (из обломков в море)</div>
+          <div class="text-[11px] font-black text-emerald-300">+${foundSet.size * 5}% к аквариуму</div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          ${DECOR_BLUEPRINTS.map(bp => {
+            const has = foundSet.has(bp.id);
+            return `<div class="rounded-xl px-2.5 py-1.5 border ${has ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200' : 'bg-slate-950/60 border-slate-800 text-slate-500'} text-xs font-bold flex items-center justify-between"><span>${bp.name}</span><span>${has ? '✓' : '—'}</span></div>`;
+          }).join('')}
+        </div>
+      `;
+      wrap.appendChild(bpCard);
+    }
+  }
+  document.querySelectorAll('.map-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeMapTab = btn.dataset.mapTab;
+      audio.uiClick();
+      renderMapModal();
+    });
+  });
 
   // --- 3D SHOWCASE MODAL ---
   function openShowcaseModal(item, isNewSpecies = false, readOnly = false) {
@@ -3489,14 +3972,24 @@ initOtaUpdater();
       if (buyBtn) buyBtn.addEventListener('click', () => {
         if (state.coins < rod.price) return;
         state.coins -= rod.price;
+        const hadChef = isChefUnlocked();
+        const hadCap = isCaptainUnlocked();
         state.ownedRods.push(rod.id);
         state.equippedRod = rod.id;
         audio.coin();
         updateRodVisual();
+        syncNpcVisibility();
+        ensureOrders();
         saveState();
         updateHUD();
         renderShop();
-        spawnFloatingText(`Куплено: ${rod.name}!`, '#34d399');
+        if (!hadChef && isChefUnlocked()) {
+          spawnFloatingText('Шеф Боб прибыл на остров! Открыта Кухня!', '#fb923c');
+        } else if (!hadCap && isCaptainUnlocked()) {
+          spawnFloatingText('Старый Капитан приплыл! Открыты квесты и наживки!', '#38bdf8');
+        } else {
+          spawnFloatingText(`Куплено: ${rod.name}!`, '#34d399');
+        }
       });
       list.appendChild(card);
     });
@@ -3744,9 +4237,9 @@ initOtaUpdater();
   }
   if (btnCheckOta) {
     btnCheckOta.addEventListener('click', async () => {
-      audio.click();
+      audio.uiClick();
       if (typeof window.__checkOtaUpdates !== 'function') {
-        if (otaStatusEl) otaStatusEl.textContent = 'Веб-превью v1.3.3 — OTA работает в Android APK';
+        if (otaStatusEl) otaStatusEl.textContent = 'Веб-превью v1.4.0 — OTA работает в Android APK';
         return;
       }
       btnCheckOta.disabled = true;
@@ -3774,6 +4267,7 @@ initOtaUpdater();
     if (!codeMsg) return;
     codeMsg.classList.remove('hidden', 'text-emerald-300', 'text-rose-300');
     if (raw === 'kaktosvantos') {
+      state.devUnlockAll = true;
       state.coins = Math.max(state.coins, 999999);
       state.pearls = Math.max(state.pearls, 999);
       state.relics = Math.max(state.relics, 999);
@@ -3785,16 +4279,22 @@ initOtaUpdater();
         const prev = state.bestiary[sp.id] || { count: 0, maxWeight: 0 };
         state.bestiary[sp.id] = { count: Math.max(1, prev.count), maxWeight: Math.max(sp.maxW, prev.maxWeight) };
       });
+      state.captainQuestsDone = Math.max(state.captainQuestsDone || 0, 10);
+      state.unlockedLocations = LOCATIONS.map(l => l.id);
+      state.boatLevel = BOAT_TIERS.length - 1;
+      state.decorBlueprints = DECOR_BLUEPRINTS.map(d => d.id);
+      syncNpcVisibility();
+      ensureOrders();
       saveState();
       updateHUD();
-      renderLocations();
-      audio.buy();
-      spawnFloatingText('ТЕСТ-РЕЖИМ АКТИВИРОВАН!', '#fbbf24');
-      codeMsg.textContent = 'Готово! Открыты монеты, ракушки, реликвии, наживки, удочки, зачарки и весь бестиарий.';
+      renderLocationBar();
+      audio.coin();
+      spawnFloatingText('ВЕСЬ КОНТЕНТ ОТКРЫТ!', '#fbbf24');
+      codeMsg.textContent = 'Открыто всё: ресурсы, удочки, зачарки, наживки, бестиарий, Шеф Боб, Капитан, все острова, батискаф и декор!';
       codeMsg.classList.add('text-emerald-300');
       if (codeInput) codeInput.value = '';
     } else {
-      audio.fail();
+      audio.uiClick();
       codeMsg.textContent = 'Неверный код.';
       codeMsg.classList.add('text-rose-300');
     }
@@ -4141,6 +4641,41 @@ initOtaUpdater();
           renderActiveBuffsBar();
         }
       }
+      // Tick Floating 3D Sea Treasures & World Events (v1.4)
+      const nowLoopMs = Date.now();
+      if (nowLoopMs >= nextWorldEventAt && !activeWorldEvent) {
+        const ev = WORLD_EVENTS[Math.floor(Math.random() * WORLD_EVENTS.length)];
+        activeWorldEvent = Object.assign({}, ev, { expiresAt: nowLoopMs + ev.duration * 1000 });
+        nextWorldEventAt = activeWorldEvent.expiresAt + 110000;
+        spawnFloatingText(`СОБЫТИЕ: ${ev.name}!`, ev.color);
+        updateWorldEventPill();
+      }
+      if (activeWorldEvent && Math.floor(elapsed * 2) !== Math.floor((elapsed - dt) * 2)) {
+        updateWorldEventPill();
+      }
+      if (nowLoopMs >= nextSeaLootAt) {
+        spawnSeaLoot();
+        const evMult = (activeWorldEvent && activeWorldEvent.lootMult) ? activeWorldEvent.lootMult : 1.0;
+        const boatFreq = getBoatTier().lootFreq || 1.0;
+        const intervalMs = Math.max(9000, Math.round(32000 / (evMult * boatFreq)));
+        nextSeaLootAt = nowLoopMs + intervalMs;
+      }
+      for (let i = seaLootItems.length - 1; i >= 0; i--) {
+        const sl = seaLootItems[i];
+        if (nowLoopMs >= sl.expiresAt) {
+          seaLootGroup.remove(sl.mesh);
+          seaLootItems.splice(i, 1);
+          updateSeaLootButton();
+          continue;
+        }
+        sl.mesh.position.y = sl.basePos.y + Math.sin(elapsed * 2.1 + sl.phase) * 0.09;
+        sl.mesh.rotation.y += dt * 0.45;
+        if (sl.mesh.userData.glow) {
+          const s = 0.92 + Math.sin(elapsed * 3.5 + sl.phase) * 0.12;
+          sl.mesh.userData.glow.scale.set(s, s, 1);
+        }
+      }
+
       // Animate Captain's Boat (gentle bobbing in place), Chef Bob, Pot Steam & Pipe Smoke
       if (captainBoatGroup) {
         captainBoatGroup.position.y = 0.05 + Math.sin(elapsed * 1.55) * 0.085;
