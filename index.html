@@ -17,10 +17,10 @@
   <!-- Shake Buttons Layer -->
   <div id="shake-layer" class="fixed inset-0 pointer-events-none z-20 overflow-hidden"></div>
 
-  <!-- TOP HUD (Ultra-compact top bar, zero view obstruction, custom low-poly SVG icons) -->
-  <header class="fixed top-0 left-0 right-0 z-20 px-1.5 sm:px-2.5 pt-1 sm:pt-1.5 safe-top pointer-events-none flex flex-col gap-1">
-    <div class="flex items-center justify-between gap-1 pointer-events-auto w-full">
-      <!-- Left: Currencies + Rod + Weather -->
+  <!-- TOP HUD (Status Bar: Currencies + Weather + Settings — zero overlaps on any screen) -->
+  <header class="fixed top-0 left-0 right-0 z-20 safe-top safe-x pointer-events-none flex flex-col gap-1">
+    <div class="flex items-center justify-between gap-1.5 pointer-events-auto w-full">
+      <!-- Left: Currencies + Rod (XL) + Weather -->
       <div class="flex items-center gap-1 min-w-0">
         <div class="ink-panel rounded-lg px-2 py-1 flex items-center gap-1 shrink-0">
           <span class="ico-slot" data-ico="coin"></span>
@@ -32,52 +32,56 @@
           <span class="ico-slot" data-ico="relic"></span>
           <span id="hud-relics" class="font-extrabold text-[11px] sm:text-xs tracking-tight text-sky-300">0</span>
         </div>
-        <div class="hidden md:flex ink-panel rounded-lg px-2 py-1 items-center gap-1 text-xs min-w-0">
+        <div class="hidden xl:flex ink-panel rounded-lg px-2 py-1 items-center gap-1 text-xs min-w-0">
           <span class="ico-slot" data-ico="rod"></span>
           <span id="hud-rod" class="font-bold text-sky-200 truncate max-w-[130px]">Бамбуковая удочка</span>
         </div>
         <div id="hud-weather-pill" class="ink-panel rounded-lg px-1.5 sm:px-2 py-1 flex items-center gap-1 text-[11px] sm:text-xs cursor-pointer shrink-0" title="Погода и время суток">
           <span id="hud-time-icon" class="inline-flex items-center gap-0.5"></span>
           <span id="hud-weather-text" class="font-bold text-slate-100 hidden sm:inline">День • Ясно</span>
-          <span id="hud-weather-buff" class="hidden lg:inline-block text-[10px] font-bold px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300"></span>
+          <span id="hud-weather-buff" class="hidden xl:inline-block text-[10px] font-bold px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300"></span>
         </div>
       </div>
 
-      <!-- Right: Compact Action Buttons + Settings Gear -->
+      <!-- Right: Settings Gear (always anchored cleanly at top-right) -->
       <div class="flex items-center gap-1 shrink-0">
-        <button id="btn-island" class="relative ink-btn bg-teal-400 text-slate-950 rounded-lg px-2 py-1 text-[11px] sm:text-xs font-black flex items-center gap-1" title="Мой остров">
-          <span class="ico-slot" data-ico="island"></span><span class="hidden sm:inline">Остров</span>
-          <span id="hud-island-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 border-2 border-slate-950 animate-pulse"></span>
-        </button>
-        <button id="btn-workshop" class="relative ink-btn bg-orange-400 text-slate-950 rounded-lg px-2 py-1 text-[11px] sm:text-xs font-black flex items-center gap-1" title="Кухня и Мастерская">
-          <span class="ico-slot" data-ico="pot"></span><span class="hidden sm:inline">Мастерская</span>
-        </button>
-        <button id="btn-inventory" class="ink-btn bg-slate-800 text-slate-100 rounded-lg px-2 py-1 text-[11px] sm:text-xs font-bold flex items-center gap-1" title="Инвентарь">
-          <span class="ico-slot" data-ico="bag"></span><span class="hidden sm:inline">Инвентарь</span>
-          <span id="hud-inv-count" class="bg-sky-500 text-slate-950 text-[10px] font-black px-1 rounded-full leading-tight">0</span>
-        </button>
-        <button id="btn-shop" class="ink-btn bg-amber-400 text-slate-950 rounded-lg px-2 py-1 text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Магазин удочек">
-          <span class="ico-slot" data-ico="shop"></span><span class="hidden sm:inline">Удочки</span>
-        </button>
-        <button id="btn-appraise" class="ink-btn bg-violet-500 text-white rounded-lg px-2 py-1 text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Оценщик">
-          <span class="ico-slot" data-ico="crystal"></span><span class="hidden md:inline">Оценщик</span>
-        </button>
-        <button id="btn-bestiary" class="ink-btn bg-emerald-400 text-slate-950 rounded-lg px-2 py-1 text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Бестиарий">
-          <span class="ico-slot" data-ico="book"></span><span class="hidden md:inline">Бестиарий</span>
-          <span id="hud-bestiary-pct" class="bg-slate-950/25 px-1 rounded-full text-[10px] leading-tight">0%</span>
-        </button>
-        <button id="btn-settings" class="ink-btn bg-slate-800 text-slate-100 rounded-lg p-1.5 flex items-center justify-center" title="Настройки">
+        <button id="btn-settings" class="ink-btn bg-slate-800 text-slate-100 rounded-lg w-8 h-8 flex items-center justify-center" title="Настройки">
           <span class="ico-slot" data-ico="gear"></span>
         </button>
       </div>
     </div>
 
     <!-- Compact Location Switcher Strip directly under top row -->
-    <div class="flex items-center gap-1.5 flex-wrap pointer-events-auto">
+    <div class="flex items-center gap-1.5 flex-wrap pointer-events-auto max-w-[calc(100%-48px)] lg:max-w-full">
       <div id="location-bar" class="flex items-center gap-1 overflow-x-auto no-scrollbar"></div>
       <div id="active-buffs-bar" class="hidden items-center gap-1 flex-wrap"></div>
     </div>
   </header>
+
+  <!-- ADAPTIVE ACTION MENU DOCK (Portrait: bottom bar above cast | Landscape: right vertical column | Desktop: top-right bar) -->
+  <nav id="hud-menu-dock" aria-label="Меню игры">
+    <button id="btn-island" class="dock-btn ink-btn bg-teal-400 text-slate-950 rounded-xl text-[11px] sm:text-xs font-black flex items-center gap-1" title="Мой остров">
+      <span class="ico-slot" data-ico="island"></span><span class="dock-label">Остров</span>
+      <span id="hud-island-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 border-2 border-slate-950 animate-pulse"></span>
+    </button>
+    <button id="btn-workshop" class="dock-btn ink-btn bg-orange-400 text-slate-950 rounded-xl text-[11px] sm:text-xs font-black flex items-center gap-1" title="Кухня и Мастерская">
+      <span class="ico-slot" data-ico="pot"></span><span class="dock-label">Мастерская</span>
+    </button>
+    <button id="btn-inventory" class="dock-btn ink-btn bg-slate-800 text-slate-100 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1" title="Инвентарь">
+      <span class="ico-slot" data-ico="bag"></span><span class="dock-label">Инвентарь</span>
+      <span id="hud-inv-count" class="dock-badge bg-sky-500 text-slate-950 font-black rounded-full">0</span>
+    </button>
+    <button id="btn-shop" class="dock-btn ink-btn bg-amber-400 text-slate-950 rounded-xl text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Магазин удочек">
+      <span class="ico-slot" data-ico="shop"></span><span class="dock-label">Удочки</span>
+    </button>
+    <button id="btn-appraise" class="dock-btn ink-btn bg-violet-500 text-white rounded-xl text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Оценщик">
+      <span class="ico-slot" data-ico="crystal"></span><span class="dock-label">Оценщик</span>
+    </button>
+    <button id="btn-bestiary" class="dock-btn ink-btn bg-emerald-400 text-slate-950 rounded-xl text-[11px] sm:text-xs font-extrabold flex items-center gap-1" title="Бестиарий">
+      <span class="ico-slot" data-ico="book"></span><span class="dock-label">Бестиарий</span>
+      <span id="hud-bestiary-pct" class="dock-badge bg-slate-950 text-emerald-300 font-black rounded-full">0%</span>
+    </button>
+  </nav>
 
   <!-- BOTTOM GAMEPLAY HUD -->
   <div class="fixed bottom-0 left-0 right-0 z-20 px-3 safe-bottom flex flex-col items-center pointer-events-none gap-2">

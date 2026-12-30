@@ -2,6 +2,11 @@ import './styles.css';
 import * as THREE from 'three';
 import { initOtaUpdater } from './updater.js';
 
+window.THREE = THREE;
+initOtaUpdater();
+
+(() => {
+  'use strict';
   // =========================================================================
   // 0. LOW-POLY 2D SVG ICON SYSTEM (Faceted polygons + dark ink stroke)
   // =========================================================================
@@ -1021,17 +1026,45 @@ import { initOtaUpdater } from './updater.js';
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x7dd3fc, 0.018);
 
-  const camera = new THREE.PerspectiveCamera(28, window.innerWidth / window.innerHeight, 0.5, 120);
-  const CAM_BASE_POS = new THREE.Vector3(11.4, 9.4, 13.2);
-  const CAM_BASE_TARGET = new THREE.Vector3(0.3, 0.35, 0.3);
+  const camera = new THREE.PerspectiveCamera(28, window.innerWidth / window.innerHeight, 0.5, 180);
+  const CAM_DEFAULT_POS = new THREE.Vector3(11.4, 9.4, 13.2);
+  const CAM_DEFAULT_TARGET = new THREE.Vector3(0.3, 0.35, 0.3);
+  const CAM_BASE_POS = CAM_DEFAULT_POS.clone();
+  const CAM_BASE_TARGET = CAM_DEFAULT_TARGET.clone();
+  let camZoomScale = 1.0;
 
   function updateCameraProjection() {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const aspect = w / Math.max(1, h);
-    // Keep full diorama framed nicely in portrait mobile mode!
-    const baseFov = aspect < 1 ? Math.min(46, 28 / Math.max(0.60, aspect)) : 28;
-    camera.fov = baseFov;
+    const baseDist = CAM_DEFAULT_POS.distanceTo(CAM_DEFAULT_TARGET);
+    const dir = CAM_DEFAULT_POS.clone().sub(CAM_DEFAULT_TARGET).normalize();
+
+    if (aspect < 1.0) {
+      // Portrait mobile: keep natural FOV (34 deg, zero fisheye) and pull camera back
+      // so the full diorama (island + chef + fisherman + boat & captain) fits cleanly
+      const safeAspect = Math.max(0.40, aspect);
+      camera.fov = 34;
+      const tanHalfH = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * safeAspect;
+      const desiredHalfWidth = 5.85;
+      const scale = Math.min(2.35, Math.max(1.0, (desiredHalfWidth / tanHalfH) / baseDist));
+      camZoomScale = scale;
+
+      const pFactor = Math.min(1, (1.0 - safeAspect) / 0.55);
+      CAM_BASE_TARGET.set(
+        0.3 + 0.55 * pFactor,
+        0.35 - 0.55 * pFactor,
+        0.3 - 0.45 * pFactor
+      );
+      CAM_BASE_POS.copy(CAM_BASE_TARGET).addScaledVector(dir, baseDist * scale);
+    } else {
+      camera.fov = 28;
+      const scale = aspect < 1.45 ? Math.min(1.22, 1.45 / aspect) : 1.0;
+      camZoomScale = scale;
+      CAM_BASE_TARGET.copy(CAM_DEFAULT_TARGET);
+      CAM_BASE_POS.copy(CAM_BASE_TARGET).addScaledVector(dir, baseDist * scale);
+    }
+
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
   }
@@ -1120,7 +1153,7 @@ import { initOtaUpdater } from './updater.js';
 
   // GPU-SHADER STYLIZED CEL-SHADED ANIMATED WATER (Zero CPU loops, identical toon look!)
   const waterSegs = IS_MOBILE ? 28 : 40;
-  const waterGeo = new THREE.PlaneGeometry(46, 46, waterSegs, waterSegs);
+  const waterGeo = new THREE.PlaneGeometry(96, 96, waterSegs, waterSegs);
   waterGeo.rotateX(-Math.PI / 2);
   const waterMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -1192,7 +1225,7 @@ import { initOtaUpdater } from './updater.js';
 
   // Deep seafloor under water
   const floorMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(50, 50),
+    new THREE.PlaneGeometry(108, 108),
     new THREE.MeshBasicMaterial({ color: 0x115e75 })
   );
   floorMesh.rotation.x = -Math.PI / 2;
@@ -3777,7 +3810,7 @@ import { initOtaUpdater } from './updater.js';
       skyMat.uniforms.time.value = elapsed;
 
       scene.fog.color.copy(curFog);
-      const targetFogDens = w.id === 'fog' ? 0.055 : (w.id === 'storm' ? 0.032 : 0.018);
+      const targetFogDens = (w.id === 'fog' ? 0.055 : (w.id === 'storm' ? 0.032 : 0.018)) / Math.max(1, camZoomScale);
       scene.fog.density += (targetFogDens - scene.fog.density) * lerpK;
 
       if (w.id === 'storm' && Math.random() < dt * 0.14) lightningFlash = 1.0;
@@ -3981,10 +4014,19 @@ import { initOtaUpdater } from './updater.js';
 
       // Camera 2.5D Sway + Bite/Reel Zoom
       cameraShake = Math.max(0, cameraShake - dt * 1.4);
+      const hudBusyNow = (phase === 'charging' || phase === 'reeling' || phase === 'leaping');
+      if (document.body.classList.contains('hud-busy') !== hudBusyNow) {
+        document.body.classList.toggle('hud-busy', hudBusyNow);
+      }
       const zoomIn = (phase === 'reeling' || phase === 'leaping');
       if (zoomIn) {
-        desiredCamPos.set(8.6, 7.4, 9.8);
+        const zScale = 1 + (camZoomScale - 1) * 0.65;
         desiredTarget.set(bobberTarget.x * 0.45 + 1.0, 0.45, bobberTarget.z * 0.45);
+        desiredCamPos.set(
+          desiredTarget.x + (8.6 - desiredTarget.x) * zScale,
+          desiredTarget.y + (7.4 - desiredTarget.y) * zScale,
+          desiredTarget.z + (9.8 - desiredTarget.z) * zScale
+        );
       } else {
         desiredCamPos.set(
           CAM_BASE_POS.x + Math.sin(elapsed * 0.45) * 0.42,
@@ -4095,5 +4137,7 @@ import { initOtaUpdater } from './updater.js';
     if (!document.getElementById('modal-showcase').classList.contains('hidden')) resizeShowcase();
   });
 
-  animate();
-  initOtaUpdater();
+  window.onload = () => {
+    animate();
+  };
+})();
