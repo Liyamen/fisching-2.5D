@@ -3,7 +3,8 @@ import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import pkg from '../package.json';
 
 const GITHUB_REPO = 'Liyamen/fisching-2.5D';
-const UPDATE_MANIFEST_URL = `https://github.com/${GITHUB_REPO}/releases/latest/download/update.json`;
+const RAW_MANIFEST_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}/ota/update.json`;
+const RELEASE_MANIFEST_URL = `https://github.com/${GITHUB_REPO}/releases/latest/download/update.json`;
 const GITHUB_API_LATEST = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 
 async function getActiveVersion() {
@@ -25,55 +26,45 @@ async function getActiveVersion() {
 
 async function fetchLatestManifest() {
   const errors = [];
+  const bust = `?t=${Date.now()}`;
 
-  // 1. Native CapacitorHttp -> GitHub Releases latest update.json
+  // 1. Direct raw.githubusercontent.com ota branch (HTTP 200 OK, zero redirects, instant CDN)
   try {
     const resp = await CapacitorHttp.get({
-      url: UPDATE_MANIFEST_URL,
-      headers: {
-        'Cache-Control': 'no-cache',
-        'User-Agent': 'Fisch25D-App'
-      }
+      url: RAW_MANIFEST_URL + bust,
+      headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'Fisch25D-App' }
     });
     if (resp && resp.status >= 200 && resp.status < 300 && resp.data) {
       const data = typeof resp.data === 'string' ? JSON.parse(resp.data) : resp.data;
       if (data && data.version && data.url) {
         return { manifest: data, error: null };
       }
-      errors.push('update.json неполный');
     } else {
-      errors.push(`update.json HTTP ${resp ? resp.status : '?'}`);
+      errors.push(`ota HTTP ${resp ? resp.status : '?'}`);
     }
   } catch (e) {
-    errors.push(`http1: ${e && e.message ? e.message : 'err'}`);
+    errors.push(`ota: ${e && e.message ? e.message : 'err'}`);
   }
 
-  // 2. Native CapacitorHttp -> GitHub REST API latest release
+  // 2. Fallback: GitHub Releases latest update.json
   try {
     const resp = await CapacitorHttp.get({
-      url: GITHUB_API_LATEST,
-      headers: {
-        'Accept': 'application/vnd.github+json',
-        'User-Agent': 'Fisch25D-App',
-        'Cache-Control': 'no-cache'
-      }
+      url: RELEASE_MANIFEST_URL,
+      headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'Fisch25D-App' }
     });
     if (resp && resp.status >= 200 && resp.status < 300 && resp.data) {
-      const rel = typeof resp.data === 'string' ? JSON.parse(resp.data) : resp.data;
-      const tag = (rel.tag_name || '').replace(/^v/i, '');
-      const asset = (rel.assets || []).find(a => a.name === 'fisch-ota-bundle.zip');
-      if (tag && asset && asset.browser_download_url) {
-        return { manifest: { version: tag, url: asset.browser_download_url }, error: null };
+      const data = typeof resp.data === 'string' ? JSON.parse(resp.data) : resp.data;
+      if (data && data.version && data.url) {
+        return { manifest: data, error: null };
       }
-      errors.push(`API: нет fisch-ota-bundle.zip (${tag || 'no tag'})`);
     } else {
-      errors.push(`API HTTP ${resp ? resp.status : '?'}`);
+      errors.push(`rel HTTP ${resp ? resp.status : '?'}`);
     }
   } catch (e) {
-    errors.push(`api: ${e && e.message ? e.message : 'err'}`);
+    errors.push(`rel: ${e && e.message ? e.message : 'err'}`);
   }
 
-  // 3. Fallback: WebView fetch on GitHub REST API
+  // 3. Fallback: GitHub REST API
   try {
     const res = await fetch(GITHUB_API_LATEST, { cache: 'no-store' });
     if (res.ok) {
@@ -84,13 +75,13 @@ async function fetchLatestManifest() {
         return { manifest: { version: tag, url: asset.browser_download_url }, error: null };
       }
     } else {
-      errors.push(`fetch HTTP ${res.status}`);
+      errors.push(`api HTTP ${res.status}`);
     }
   } catch (e) {
-    errors.push(`fetch: ${e && e.message ? e.message : 'err'}`);
+    errors.push(`api: ${e && e.message ? e.message : 'err'}`);
   }
 
-  return { manifest: null, error: errors.slice(0, 2).join(' | ') || 'Не удалось связаться с GitHub' };
+  return { manifest: null, error: errors.slice(0, 2).join(' | ') || 'Нет ответа от GitHub' };
 }
 
 function showOtaBanner(version, onApply) {
@@ -152,15 +143,26 @@ async function runOtaCheck(onStatus = null, applyImmediately = false) {
   }
 
   report(`Найдена v${manifest.version} — скачивание...`, false);
+  let dlListener = null;
   try {
-    let dlUrl = manifest.url;
-    if (dlUrl.includes('/releases/latest/download/')) {
-      dlUrl = dlUrl.replace('/releases/latest/download/', `/releases/download/v${manifest.version}/`);
-    }
+    dlListener = await CapacitorUpdater.addListener('download', (info) => {
+      if (info && typeof info.percent === 'number') {
+        report(`Скачивание v${manifest.version}: ${info.percent}%`, false);
+      }
+    });
+  } catch (e) {}
+
+  let dlUrl = manifest.url;
+  if (dlUrl.includes('/releases/latest/download/')) {
+    dlUrl = dlUrl.replace('/releases/latest/download/', `/releases/download/v${manifest.version}/`);
+  }
+
+  try {
     const bundle = await CapacitorUpdater.download({
       url: dlUrl,
       version: manifest.version
     });
+    if (dlListener && dlListener.remove) { try { await dlListener.remove(); } catch (e) {} }
     try { await CapacitorUpdater.next({ id: bundle.id }); } catch (e) {}
 
     if (applyImmediately) {
@@ -178,8 +180,14 @@ async function runOtaCheck(onStatus = null, applyImmediately = false) {
       });
     }
   } catch (e) {
+    if (dlListener && dlListener.remove) { try { await dlListener.remove(); } catch (e) {} }
+    let extra = '';
+    try {
+      const probe = await CapacitorHttp.request({ method: 'HEAD', url: dlUrl });
+      extra = ` [HEAD ${probe.status}]`;
+    } catch (pe) {}
     const msg = e && e.message ? e.message : String(e || 'download failed');
-    report(`Ошибка загрузки v${manifest.version}: ${msg}`, true);
+    report(`Ошибка v${manifest.version}: ${msg}${extra}`, true);
   }
 }
 

@@ -32,7 +32,7 @@ jobs:
           npm install
           npm run build
 
-      - name: Pack OTA bundle (dist.zip) and update.json
+      - name: Pack OTA bundle (fisch-ota-bundle.zip) and update.json
         run: |
           VERSION=$(node -p "require('./package.json').version")
           python3 - << 'PY'
@@ -49,9 +49,27 @@ jobs:
           cat << EOF > update.json
           {
             "version": "${VERSION}",
-            "url": "https://github.com/${REPO}/releases/download/v${VERSION}/fisch-ota-bundle.zip"
+            "url": "https://raw.githubusercontent.com/${REPO}/ota/fisch-ota-bundle.zip?v=${VERSION}"
           }
           EOF
+
+      - name: Publish OTA bundle to ota branch (direct 200 OK CDN, zero redirects)
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          rm -rf /tmp/ota-publish
+          mkdir -p /tmp/ota-publish
+          cp fisch-ota-bundle.zip update.json /tmp/ota-publish/
+          cd /tmp/ota-publish
+          git init -b ota
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add fisch-ota-bundle.zip update.json
+          git commit -m "OTA bundle v${VERSION}"
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force origin ota
 
       - name: Add & sync Capacitor Android project
         run: |
